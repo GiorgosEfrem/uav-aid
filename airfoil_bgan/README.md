@@ -1,1 +1,2 @@
 
+The pretrained checkpoint distributed in bgan_8_0/ was trained by the UAV-AID authors on the UIUC airfoil database using the Bézier-GAN implementation of Chen et al. The model uses an eight-dimensional latent space and zero-dimensional generator noise. The checkpoint is provided to reproduce the latent-to-airfoil mapping used in constructing UAV-AID.
