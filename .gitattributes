@@ -1,1 +1,3 @@
 airfoil_bgan/bgan_8_0/model.data-00000-of-00001 filter=lfs diff=lfs merge=lfs -text
+data/initial_10000_wing_population.csv filter=lfs diff=lfs merge=lfs -text
+data/uav_aid_1000_wing_airfoils.csv filter=lfs diff=lfs merge=lfs -text
