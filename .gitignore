@@ -216,3 +216,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ============================================================
+# UAV-AID large CFD files - never commit to GitHub
+# ============================================================
+
+full_cfd/
+data/full_cfd/
+
+*.cas.h5
+*.dat.h5
+*.msh.h5
+*.ansa.gz
+
+# Local environments
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating-system files
+.DS_Store
+Thumbs.db
