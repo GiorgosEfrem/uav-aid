@@ -211,10 +211,11 @@ def save_figure(fig, output_path: Path) -> None:
 def plot_design_space_histograms(
     initial_df: pd.DataFrame,
     public_df: pd.DataFrame,
-    full_cfd_df: pd.DataFrame,
+    full_cfd_df: pd.DataFrame | None,
     output_path: Path,
     bins: int = 35,
 ) -> None:
+    
     """Compare the initial registry with the 1,000- and 100-wing public subsets."""
     fig, axes = plt.subplots(2, 3, figsize=(13.2, 7.2))
     axes = axes.ravel()
@@ -228,9 +229,9 @@ def plot_design_space_histograms(
         ).dropna()
         full_cfd_values = pd.to_numeric(
             full_cfd_df[column], errors="coerce"
-        ).dropna()
+        ).dropna() if full_cfd_df is not None else None
 
-        if initial_values.empty or public_values.empty or full_cfd_values.empty:
+        if initial_values.empty or public_values.empty or (full_cfd_values is not None and full_cfd_values.empty):
             ax.set_visible(False)
             print(f"[warning] No valid values for {column}.")
             continue
@@ -241,7 +242,7 @@ def plot_design_space_histograms(
         # 100-wing populations directly comparable despite their different sizes.
         initial_weights = np.ones(len(initial_values)) / len(initial_values)
         public_weights = np.ones(len(public_values)) / len(public_values)
-        full_cfd_weights = np.ones(len(full_cfd_values)) / len(full_cfd_values)
+        full_cfd_weights = np.ones(len(full_cfd_values)) / len(full_cfd_values) if full_cfd_values is not None else None
 
         ax.hist(
             initial_values,
@@ -260,14 +261,15 @@ def plot_design_space_histograms(
             color="red",
             linewidth=1.5,
         )
-        ax.hist(
-            full_cfd_values,
-            bins=bin_edges,
-            weights=full_cfd_weights,
-            histtype="step",
-            color="blue",
-            linewidth=1.5,
-        )
+        if full_cfd_values is not None:
+            ax.hist(
+                full_cfd_values,
+                bins=bin_edges,
+                weights=full_cfd_weights,
+                histtype="step",
+                color="blue",
+                linewidth=1.5,
+            )
 
         ax.axvline(
             initial_values.median(),
@@ -281,12 +283,13 @@ def plot_design_space_histograms(
             linestyle="--",
             linewidth=1.0,
         )
-        ax.axvline(
-            full_cfd_values.median(),
-            color="blue",
-            linestyle="--",
-            linewidth=1.0,
-        )
+        if full_cfd_values is not None:
+            ax.axvline(
+                full_cfd_values.median(),
+                color="blue",
+                linestyle="--",
+                linewidth=1.0,
+            )
 
         ax.set_xlabel(xlabel)
         ax.set_ylabel("Relative frequency")
@@ -311,12 +314,18 @@ def plot_design_space_histograms(
         plt.Line2D([0], [0], color="red", linewidth=1.5),
         plt.Line2D([0], [0], color="blue", linewidth=1.5),
     ]
-    labels = [
-        f"Initial design space, n={len(initial_df):,}",
-        f"Public aerodynamic-polar subset, n={len(public_df):,}",
-        f"Public full-CFD subset, n={len(full_cfd_df):,}",
-    ]
-
+    if full_cfd_values is None:
+        labels = [
+            f"Initial design space, n={len(initial_df):,}",
+            f"Public aerodynamic-polar subset, n={len(public_df):,}",
+        ]
+    else:
+        labels = [
+            f"Initial design space, n={len(initial_df):,}",
+            f"Public aerodynamic-polar subset, n={len(public_df):,}",
+            f"Public full-CFD subset, n={len(full_cfd_df):,}",
+        ]
+        
     fig.legend(
         handles,
         labels,
@@ -338,117 +347,84 @@ if __name__ == "__main__":
     INITIAL_POPULATION_CSV = Path(
         "./data/initial_10000_wing_population.csv"
     )
-    PUBLIC_POLARS_CSV = Path(
+    PUBLIC_1000_CSV = Path(
         "./data/uav_aid_1000_wing_polars.csv"
     )
     PUBLIC_100_IDS_CSV = Path(
         "./data/public_100_ids.csv"
     )
-
-    OUTPUT_DIR = Path("./plots/chapter_611")
+    PROCESSED_5572_IDS_CSV = Path(
+        "./data/processed_5572_ids.csv"
+    )
+    
+    OUTPUT_DIR = Path("./figures_tables/chapter_611")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    OUTPUT_PATH = OUTPUT_DIR / "611_registry_vs_public_subsets_histograms.png"
 
     configure_matplotlib()
 
-    initial_raw = pd.read_csv(INITIAL_POPULATION_CSV)
-    public_polars_raw = pd.read_csv(PUBLIC_POLARS_CSV)
+    initial_raw = pd.read_csv(INITIAL_POPULATION_CSV)    
+    public_1000_raw = pd.read_csv(PUBLIC_1000_CSV)
     public_100_ids_raw = pd.read_csv(PUBLIC_100_IDS_CSV)
-
     public_100_ids = pd.to_numeric(
         public_100_ids_raw["Wing_ID"],
         errors="coerce",
     ).dropna().astype(int)
-
-    if public_100_ids.duplicated().any():
-        duplicate_ids = sorted(
-            public_100_ids[public_100_ids.duplicated()].unique().tolist()
-        )
-        raise ValueError(
-            f"{PUBLIC_100_IDS_CSV.name} contains duplicate Wing_ID values: "
-            f"{duplicate_ids[:10]}"
-        )
-
     public_100_ids = public_100_ids.tolist()
-
+    
     # The initial registry should already contain one row per wing. The same
     # reduction is nevertheless applied to both inputs as a consistency check.
-    initial_wings = reduce_to_one_row_per_wing(
+    initial_10000_wings = reduce_to_one_row_per_wing(
         initial_raw,
         source_name=INITIAL_POPULATION_CSV.name,
     )
-    public_wings = reduce_to_one_row_per_wing(
-        public_polars_raw,
-        source_name=PUBLIC_POLARS_CSV.name,
+    public_1000_wings = reduce_to_one_row_per_wing(
+        public_1000_raw,
+        source_name=PUBLIC_1000_CSV.name,
     )
 
-    initial_design_df = build_design_dataframe(initial_wings)
-    public_design_df = build_design_dataframe(public_wings)
+    initial_10000_df = build_design_dataframe(initial_10000_wings)
+    public_1000_df = build_design_dataframe(public_1000_wings)
 
     # The 100-wing full-CFD release is expected to be nested within the
     # 1,000-wing polar release. Match geometry from the public polar table
-    # first, with the initial registry retained as a fallback lookup.
-    geometry_lookup = (
-        pd.concat(
-            [public_design_df, initial_design_df],
-            ignore_index=True,
-            sort=False,
-        )
-        .drop_duplicates(subset="Wing_ID", keep="first")
-        .set_index("Wing_ID")
-    )
-
-    missing_100_ids = [
-        wing_id
-        for wing_id in public_100_ids
-        if wing_id not in geometry_lookup.index
-    ]
-    if missing_100_ids:
-        raise ValueError(
-            f"{len(missing_100_ids)} Wing_ID values from "
-            f"{PUBLIC_100_IDS_CSV.name} could not be matched to either "
-            f"{PUBLIC_POLARS_CSV.name} or {INITIAL_POPULATION_CSV.name}. "
-            f"First IDs: {missing_100_ids[:10]}"
-        )
-
-    full_cfd_design_df = (
-        geometry_lookup.loc[public_100_ids]
+    public_100_df = (
+        public_1000_df[public_1000_df['Wing_ID'].isin(public_100_ids)]
+        .copy()
         .reset_index()
     )
 
-    initial_ids = set(initial_design_df["Wing_ID"])
-    public_ids = set(public_design_df["Wing_ID"])
-    full_cfd_ids = set(full_cfd_design_df["Wing_ID"])
-    missing_public_ids = public_ids - initial_ids
-
-    if missing_public_ids:
-        preview = sorted(missing_public_ids)[:10]
-        print(
-            f"[warning] {len(missing_public_ids)} public Wing_ID values are not "
-            f"present in the initial registry. First IDs: {preview}"
-        )
-
-    full_cfd_not_in_public = full_cfd_ids - public_ids
-    if full_cfd_not_in_public:
-        preview = sorted(full_cfd_not_in_public)[:10]
-        print(
-            f"[warning] {len(full_cfd_not_in_public)} full-CFD Wing_ID values "
-            f"are not present in the 1,000-wing polar subset. First IDs: {preview}"
-        )
-
+    # Plot design space histograms vs 1000 and 100 public datasets
     plot_design_space_histograms(
-        initial_design_df,
-        public_design_df,
-        full_cfd_design_df,
-        output_path=OUTPUT_PATH,
+        initial_10000_df,
+        public_1000_df,
+        public_100_df,
+        output_path=OUTPUT_DIR / "611_registry_vs_public_subsets_histograms.png",
         bins=35,
     )
-
-    print(f"Initial population CSV: {INITIAL_POPULATION_CSV}")
-    print(f"Initial wings:          {len(initial_design_df):,}")
-    print(f"Public polar CSV:       {PUBLIC_POLARS_CSV}")
-    print(f"Public unique wings:    {len(public_design_df):,}")
-    print(f"Public 100 IDs CSV:     {PUBLIC_100_IDS_CSV}")
-    print(f"Public full-CFD wings:  {len(full_cfd_design_df):,}")
-    print(f"Figure saved to:        {OUTPUT_PATH}")
+    
+    processed_5572_ids_raw = pd.read_csv(PROCESSED_5572_IDS_CSV)
+    processed_5572_ids = pd.to_numeric(
+        processed_5572_ids_raw["Wing_ID"],
+        errors="coerce",
+    ).dropna().astype(int)
+    processed_5572_ids = processed_5572_ids.tolist()
+    
+    # The 5572-wing production database is expected to be nested within the
+    # design space registry. Match geometry from the design space registry
+    processed_5572_df = (
+        initial_10000_df[initial_10000_df['Wing_ID'].isin(processed_5572_ids)]
+        .copy()
+        .reset_index()
+    )
+    
+    # Plot design space histograms vs processed wings
+    plot_design_space_histograms(
+        initial_10000_df,
+        processed_5572_df,
+        None,
+        output_path=OUTPUT_DIR / "611_registry_vs_processed_histograms.png",
+        bins=35,
+    )
+    
+    print(f"Figure saved to:   {OUTPUT_DIR / '611_registry_vs_public_subsets_histograms.png'}")
+    print(f"Figure saved to:   {OUTPUT_DIR / '611_registry_vs_processed_histograms.png'}")

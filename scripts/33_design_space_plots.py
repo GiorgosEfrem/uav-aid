@@ -976,7 +976,7 @@ if __name__ == "__main__":
     CSV_PATH = Path("./data/initial_10000_wing_population.csv")
     
     # Directory in which all Chapter 3 design-space figures will be written.
-    OUTPUT_DIR = Path("./plots/chapter_33_design_space")
+    OUTPUT_DIR = Path("./figures_tables/chapter_33_design_space")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     configure_matplotlib()
