@@ -1,0 +1,4 @@
+Quantity,CFD Count,CFD percentage,Unique wings count,Unique wings percentage
+mean(y+) > 1 in original rows,459,0.71%,87,1.60%
+max(y+) > 2 in original rows,3911,6.07%,1305,23.95%
+Union of the above in original rows,3911,6.07%,1305,23.95%
