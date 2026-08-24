@@ -343,7 +343,6 @@ def plot_design_space_histograms(
 
 if __name__ == "__main__":
 
-    # The script intentionally depends only on these three public/repository files.
     INITIAL_POPULATION_CSV = Path(
         "./data/initial_10000_wing_population.csv"
     )

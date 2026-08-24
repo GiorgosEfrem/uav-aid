@@ -1,0 +1,4 @@
+Population,Diagnostic,CFD Count,CFD percentage,Unique wings count,Unique wings percentage
+Processed cases before convergence and y+ filtering,Hard threshold outliers,384,0.6,81,1.49
+Processed cases before convergence and y+ filtering,Per-AoA 3-IQR outliers,1003,1.56,415,7.62
+Processed cases before convergence and y+ filtering,Union of the above,1011,1.57,415,7.62

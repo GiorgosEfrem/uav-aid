@@ -1,0 +1,4 @@
+Population,Diagnostic,CFD Count,CFD percentage,Unique wings count,Unique wings percentage
+Converged and mean-y+ compliant cases,Hard threshold outliers,0,0.0,0,0.0
+Converged and mean-y+ compliant cases,Per-AoA 3-IQR outliers,420,0.79,247,4.61
+Converged and mean-y+ compliant cases,Union of the above,420,0.79,247,4.61

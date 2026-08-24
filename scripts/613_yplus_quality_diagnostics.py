@@ -200,9 +200,11 @@ def plot_yplus_boxplot_by_aoa(
 
 if __name__ == "__main__":
 
-    # The script intentionally depends only on the processed wing-AoA CSV.
+    # CSV_PATH = Path("./data/5572_processed_database.csv")    # Not available in the public release
+    
+    # We can use the public wing-AoA CSV as a demo
     CSV_PATH = Path("./data/uav_aid_1000_wing_polars.csv")
-
+    
     OUTPUT_DIR = Path("./figures_tables/chapter_613")
     
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -221,20 +223,20 @@ if __name__ == "__main__":
         column="mean_y_plus",
         ylabel="Mean y+ [-]",
         title="Distribution of mean y+ across AoA",
-        output_path=OUTPUT_DIR / "613_box_mean_yplus_by_aoa.png",
+        output_path=OUTPUT_DIR / "613_box_mean_yplus_by_aoa_in_public.png",
     )
-
+    
     plot_yplus_boxplot_by_aoa(
         df,
         column="max_y_plus",
         ylabel="Max y+ [-]",
         title="Distribution of max y+ across AoA",
-        output_path=OUTPUT_DIR / "613_box_max_yplus_by_aoa.png",
+        output_path=OUTPUT_DIR / "613_box_max_yplus_by_aoa_in_public.png",
     )
     
     # plot_yplus_threshold_exceedance_by_aoa(
     #     df,
-    #     output_path=OUTPUT_DIR / "613_yplus_threshold_exceedance_by_aoa.png",
+    #     output_path=OUTPUT_DIR / "613_yplus_threshold_exceedance_by_aoa_in_processed.png",
     # )
         
     print(f"Input CSV: {CSV_PATH}")
