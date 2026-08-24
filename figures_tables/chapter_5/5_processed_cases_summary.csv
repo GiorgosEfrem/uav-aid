@@ -1,0 +1,6 @@
+Processed-wing outcome,Count,Percentage in processed
+Complete,5283,94.81%
+Incomplete,205,3.68%
+Skipped: mesh failure,41,0.74%
+Skipped: mesh time-limit exceedance,43,0.77%
+Total processed,5572,100%
