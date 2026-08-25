@@ -108,8 +108,8 @@ def filter_coefficient_outliers(df: pd.DataFrame) -> pd.DataFrame:
 
 if __name__ == "__main__":
 
-    INPUT_CSV = Path("./data/5572_processed_dataset.csv")   # This is not publicly available
-    OUTPUT_CSV = Path("./data/filtered_dataset.csv")
+    INPUT_CSV = Path("./data/processed_dataset.csv")   # This is not publicly available
+    OUTPUT_CSV = Path("./data/processed_filtered_dataset.csv")   # This is not publicly available
 
     # 1. Load all processed wing-AoA solutions
     df = pd.read_csv(INPUT_CSV)

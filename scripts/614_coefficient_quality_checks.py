@@ -565,7 +565,7 @@ def plot_hard_outlier_combinations_by_aoa(
 if __name__ == "__main__":
 
     
-    CSV_PATH = Path("./data/5572_processed_database.csv")    # This is not available in the public release.
+    CSV_PATH = Path("./data/processed_database.csv")    # This is not available in the public release.
     OUTPUT_DIR = Path("./figures_tables/chapter_614")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     
