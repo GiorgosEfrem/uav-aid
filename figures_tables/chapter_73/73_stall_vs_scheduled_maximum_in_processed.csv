@@ -1,0 +1,4 @@
+stall_status,Did not reach scheduled maximum,Reached scheduled maximum,Total
+Detected stall,2319,213,2532
+No detected stall,1666,1154,2820
+Total,3985,1367,5352

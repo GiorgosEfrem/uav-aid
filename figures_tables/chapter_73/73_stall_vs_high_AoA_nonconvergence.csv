@@ -1,0 +1,4 @@
+stall_status,High-AoA non-convergence present,No high-AoA non-convergence recorded,Total
+Detected stall,2181,351,2532
+No detected stall,1313,1507,2820
+Total,3494,1858,5352

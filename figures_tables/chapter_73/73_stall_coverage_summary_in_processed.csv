@@ -1,0 +1,5 @@
+stall_coverage_status,wing_count,percentage_of_filtered_wings
+No stall flag; endpoint below scheduled maximum,1608,30.044843049327355
+Detected physical stall evidence,2532,47.309417040358746
+Insufficient filtered points,81,1.5134529147982063
+No detected stall; scheduled maximum reached,1131,21.132286995515695
