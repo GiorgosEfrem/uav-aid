@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from plot_config import configure_matplotlib
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -75,30 +76,6 @@ REQUIRED_COLUMNS = [
     "Re",
     "flow_type",
 ]
-
-
-def configure_matplotlib() -> None:
-    """Apply the manuscript plotting style."""
-    plt.rcParams.update(
-        {
-            "font.family": "serif",
-            "font.size": 12,
-            "axes.titlesize": 13,
-            "axes.labelsize": 13,
-            "xtick.labelsize": 11,
-            "ytick.labelsize": 11,
-            "legend.fontsize": 10,
-            "figure.dpi": 150,
-            "savefig.dpi": 300,
-            "axes.grid": True,
-            "grid.linestyle": ":",
-            "grid.linewidth": 0.5,
-            "grid.color": "0.78",
-            "axes.edgecolor": "0.10",
-            "axes.linewidth": 0.8,
-            "legend.frameon": False,
-        }
-    )
 
 
 # =============================================================================
@@ -976,7 +953,7 @@ if __name__ == "__main__":
     CSV_PATH = Path("./data/initial_10000_wing_population.csv")
     
     # Directory in which all Chapter 3 design-space figures will be written.
-    OUTPUT_DIR = Path("./figures_tables/chapter_33_design_space")
+    OUTPUT_DIR = Path("./figures_tables/chapter_33")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     configure_matplotlib()

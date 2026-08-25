@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-import math
+from plot_config import configure_matplotlib
 
+import math
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -43,33 +44,6 @@ HISTOGRAM_BINS = 32
 ZERO_LIFT_BIN_WIDTH = 0.25
 
 
-# =============================================================================
-# PLOT SETTINGS
-# =============================================================================
-
-def configure_matplotlib() -> None:
-    """Apply the manuscript plotting style."""
-    plt.rcParams.update(
-        {
-            "font.family": "serif",
-            "font.size": 12,
-            "axes.titlesize": 14,
-            "axes.labelsize": 13,
-            "xtick.labelsize": 11,
-            "ytick.labelsize": 11,
-            "legend.fontsize": 10,
-            "figure.dpi": 150,
-            "savefig.dpi": 300,
-            "axes.grid": True,
-            "grid.linestyle": ":",
-            "grid.linewidth": 0.5,
-            "grid.color": "0.80",
-            "axes.edgecolor": "0.15",
-            "axes.linewidth": 0.8,
-            "legend.frameon": False,
-        }
-    )
-
 
 # =============================================================================
 # HELPER FUNCTIONS
@@ -99,12 +73,11 @@ def fit_line(x: pd.Series, y: pd.Series) -> dict:
     ).dropna()
 
     if len(data) < 2 or data["x"].nunique() < 2:
-        return {
-            "slope": np.nan,
-            "intercept": np.nan,
-            "r2": np.nan,
-            "n": len(data),
-        }
+        return {"slope": np.nan,
+                "intercept": np.nan,
+                "r2": np.nan,
+                "n": len(data)
+                }
 
     x_values = data["x"].to_numpy(dtype=float)
     y_values = data["y"].to_numpy(dtype=float)
@@ -112,12 +85,11 @@ def fit_line(x: pd.Series, y: pd.Series) -> dict:
     slope, intercept = np.polyfit(x_values, y_values, 1)
     prediction = slope * x_values + intercept
 
-    return {
-        "slope": float(slope),
-        "intercept": float(intercept),
-        "r2": r_squared(y_values, prediction),
-        "n": len(data),
-    }
+    return {"slope": float(slope),
+            "intercept": float(intercept),
+            "r2": r_squared(y_values, prediction),
+            "n": len(data)
+            }
 
 
 def estimate_zero_lift_aoa(group: pd.DataFrame) -> dict:
@@ -128,27 +100,24 @@ def estimate_zero_lift_aoa(group: pd.DataFrame) -> dict:
     2. If no crossing is present, permit limited extrapolation only over
        -6 <= alpha_0L < -4 deg using the low-AoA linear trend.
     """
-    data = (
-        group[["AoA", "CL"]]
-        .dropna()
-        .sort_values("AoA")
-        .drop_duplicates(subset="AoA", keep="first")
-        .reset_index(drop=True)
-    )
+    data = (group[["AoA", "CL"]]
+            .dropna()
+            .sort_values("AoA")
+            .drop_duplicates(subset="AoA", keep="first")
+            .reset_index(drop=True)
+            )
 
-    result = {
-        "zero_lift_AoA_deg": np.nan,
-        "zero_lift_method": "unavailable",
-    }
+    result = {"zero_lift_AoA_deg": np.nan,
+              "zero_lift_method": "unavailable"}
 
     interpolation_data = data[
         (data["AoA"] >= ZERO_LIFT_CFD_MIN_AOA)
         & (data["AoA"] <= ZERO_LIFT_SEARCH_MAX_AOA)
     ].reset_index(drop=True)
 
-    exact_zero = interpolation_data[
-        np.isclose(interpolation_data["CL"], 0.0, atol=1.0e-12)
-    ]
+    exact_zero = interpolation_data[np.isclose(interpolation_data["CL"], 
+                                               0.0, 
+                                               atol=1.0e-12)]
 
     if not exact_zero.empty:
         result["zero_lift_AoA_deg"] = float(exact_zero.iloc[0]["AoA"])
@@ -162,10 +131,7 @@ def estimate_zero_lift_aoa(group: pd.DataFrame) -> dict:
         cl_2 = float(interpolation_data.loc[i + 1, "CL"])
 
         if cl_1 * cl_2 < 0.0:
-            alpha_zero = (
-                alpha_1
-                - cl_1 * (alpha_2 - alpha_1) / (cl_2 - cl_1)
-            )
+            alpha_zero = alpha_1 - cl_1 * (alpha_2 - alpha_1) / (cl_2 - cl_1)
 
             result["zero_lift_AoA_deg"] = float(alpha_zero)
             result["zero_lift_method"] = "interpolated"

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-
+from plot_config import configure_matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -16,34 +16,6 @@ HISTOGRAM_BINS = 32
 
 
 # =============================================================================
-# PLOT SETTINGS
-# =============================================================================
-
-def configure_matplotlib() -> None:
-    """Apply the manuscript plotting style."""
-    plt.rcParams.update(
-        {
-            "font.family": "serif",
-            "font.size": 12,
-            "axes.titlesize": 14,
-            "axes.labelsize": 13,
-            "xtick.labelsize": 11,
-            "ytick.labelsize": 11,
-            "legend.fontsize": 10,
-            "figure.dpi": 150,
-            "savefig.dpi": 300,
-            "axes.grid": True,
-            "grid.linestyle": ":",
-            "grid.linewidth": 0.5,
-            "grid.color": "0.80",
-            "axes.edgecolor": "0.15",
-            "axes.linewidth": 0.8,
-            "legend.frameon": False,
-        }
-    )
-
-
-# =============================================================================
 # HELPER FUNCTIONS
 # =============================================================================
 
@@ -52,14 +24,9 @@ def prepare_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
     df = raw_df.copy()
 
     for column in ["Wing_ID", "AoA", "CL"]:
-        df[column] = pd.to_numeric(
-            df[column],
-            errors="coerce",
-        )
+        df[column] = pd.to_numeric(df[column], errors="coerce")
 
-    df = df.dropna(
-        subset=["Wing_ID", "AoA", "CL"]
-    ).copy()
+    df = df.dropna(subset=["Wing_ID", "AoA", "CL"]).copy()
 
     df["Wing_ID"] = df["Wing_ID"].astype(int)
 
@@ -73,12 +40,11 @@ def detect_stall(group: pd.DataFrame) -> bool:
     Stall is identified for alpha >= 4 deg when the local CL-alpha slope
     between two successive AoA points becomes negative.
     """
-    g = (
-        group[["AoA", "CL"]]
-        .sort_values("AoA")
-        .drop_duplicates(subset="AoA", keep="first")
-        .reset_index(drop=True)
-    )
+    g = (group[["AoA", "CL"]]
+         .sort_values("AoA")
+         .drop_duplicates(subset="AoA", keep="first")
+         .reset_index(drop=True)
+        )
 
     if len(g) < 2:
         return False
@@ -86,11 +52,10 @@ def detect_stall(group: pd.DataFrame) -> bool:
     delta_alpha = g["AoA"].diff()
     delta_cl = g["CL"].diff()
 
-    stall = (
-        (g["AoA"] >= STALL_MIN_AOA)
-        & (delta_alpha > 0.0)
-        & ((delta_cl / delta_alpha) < 0.0)
-    )
+    stall = ((g["AoA"] >= STALL_MIN_AOA)
+             & (delta_alpha > 0.0)
+             & ((delta_cl / delta_alpha) < 0.0)
+            )
 
     return bool(stall.any())
 
@@ -108,9 +73,7 @@ def build_wing_summary(df: pd.DataFrame) -> pd.DataFrame:
             {
                 "Wing_ID": int(wing_id),
                 "stall_detected": detect_stall(g),
-                "CL_max": float(
-                    g.loc[cl_max_index, "CL"]
-                ),
+                "CL_max": float(g.loc[cl_max_index, "CL"])
             }
         )
 
@@ -118,15 +81,9 @@ def build_wing_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def save_figure(fig, output_path: Path) -> None:
-    output_path.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
-    fig.savefig(
-        output_path,
-        bbox_inches="tight",
-    )
+    fig.savefig(output_path, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -138,34 +95,23 @@ def plot_clmax_by_stall_status(
     wing_df: pd.DataFrame,
     output_path: Path,
 ) -> None:
+    
     """Plot CLmax distributions for wings with and without detected stall."""
-    no_stall = wing_df.loc[
-        ~wing_df["stall_detected"],
-        "CL_max",
-    ].dropna()
+    no_stall = wing_df.loc[~wing_df["stall_detected"], "CL_max"].dropna()
 
-    detected = wing_df.loc[
-        wing_df["stall_detected"],
-        "CL_max",
-    ].dropna()
+    detected = wing_df.loc[wing_df["stall_detected"], "CL_max"].dropna()
 
     if no_stall.empty or detected.empty:
         return
 
-    combined = pd.concat(
-        [no_stall, detected],
-        ignore_index=True,
-    )
+    combined = pd.concat([no_stall, detected], ignore_index=True)
 
-    bin_edges = np.linspace(
-        float(combined.min()),
-        float(combined.max()),
-        HISTOGRAM_BINS + 1,
-    )
+    bin_edges = np.linspace(float(combined.min()),
+                            float(combined.max()),
+                            HISTOGRAM_BINS + 1,
+                        )
 
-    fig, ax = plt.subplots(
-        figsize=(7.4, 4.5)
-    )
+    fig, ax = plt.subplots(figsize=(7.4, 4.5))
 
     ax.hist(
         no_stall,
@@ -176,7 +122,7 @@ def plot_clmax_by_stall_status(
         edgecolor="0.25",
         linewidth=0.8,
         hatch="//",
-        label="No detected stall",
+        label="No detected stall"    
     )
 
     ax.hist(
@@ -191,16 +137,10 @@ def plot_clmax_by_stall_status(
         label="Detected stall",
     )
 
-    ax.set_xlabel(
-        r"Maximum observed $C_L$ [-]"
-    )
+    ax.set_xlabel(r"Maximum observed $C_L$ [-]")
     ax.set_ylabel("Probability density")
-    ax.set_title(
-        r"$C_{L,\max}$ distribution "
-        "by stall-detection status"
-    )
+    ax.set_title(r"$C_{L,\max}$ distribution by stall-detection status")
     ax.legend(loc="upper left")
-
     save_figure(fig, output_path)
 
 
@@ -209,16 +149,13 @@ def plot_median_lift_polars_by_stall_status(
     wing_df: pd.DataFrame,
     output_path: Path,
 ) -> None:
+    
     """Plot median CL polar and interquartile range for both stall groups."""
-    plot_df = df.merge(
-        wing_df[["Wing_ID", "stall_detected"]],
-        on="Wing_ID",
-        how="inner",
-    )
+    plot_df = df.merge(wing_df[["Wing_ID", "stall_detected"]],
+                       on="Wing_ID",
+                       how="inner")
 
-    fig, ax = plt.subplots(
-        figsize=(7.4, 4.5)
-    )
+    fig, ax = plt.subplots(figsize=(7.4, 4.5))
 
     plot_specs = [
         (
@@ -238,17 +175,12 @@ def plot_median_lift_polars_by_stall_status(
     ]
 
     for flag, label, color, linestyle, marker in plot_specs:
-        group = plot_df.loc[
-            plot_df["stall_detected"] == flag
-        ]
+        group = plot_df.loc[plot_df["stall_detected"]==flag]
 
-        summary = (
-            group.groupby("AoA")["CL"]
-            .agg(
-                median="median",
-                p25=lambda s: s.quantile(0.25),
-                p75=lambda s: s.quantile(0.75),
-            )
+        summary = (group.groupby("AoA")["CL"].agg(
+            median="median",
+            p25=lambda s: s.quantile(0.25),
+            p75=lambda s: s.quantile(0.75))
             .reset_index()
             .sort_values("AoA")
         )
@@ -275,16 +207,10 @@ def plot_median_lift_polars_by_stall_status(
             label=label,
         )
 
-    ax.set_xlabel(
-        "Angle of attack [deg]"
-    )
+    ax.set_xlabel("Angle of attack [deg]")
     ax.set_ylabel(r"$C_L$ [-]")
-    ax.set_title(
-        "Median lift polars "
-        "by stall-detection status"
-    )
+    ax.set_title("Median lift polars by stall-detection status")
     ax.legend(loc="upper left")
-
     save_figure(fig, output_path)
 
 
@@ -318,7 +244,7 @@ if __name__ == "__main__":
         wing_df,
         OUTPUT_DIR / "73_CLmax_distribution_by_stall_status_in_public.png",
     )
-
+    
     plot_median_lift_polars_by_stall_status(
         df,
         wing_df,

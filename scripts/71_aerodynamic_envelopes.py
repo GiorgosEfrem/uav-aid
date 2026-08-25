@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from plot_config import configure_matplotlib
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -37,30 +38,6 @@ PLOT_SPECS = [
         "71_CM_c4_envelope_vs_AoA_public.png",
     ),
 ]
-
-
-def configure_matplotlib() -> None:
-    """Apply the manuscript plotting style."""
-    plt.rcParams.update(
-        {
-            "font.family": "serif",
-            "font.size": 12,
-            "axes.titlesize": 13,
-            "axes.labelsize": 13,
-            "xtick.labelsize": 11,
-            "ytick.labelsize": 11,
-            "legend.fontsize": 10,
-            "figure.dpi": 150,
-            "savefig.dpi": 300,
-            "axes.grid": True,
-            "grid.linestyle": ":",
-            "grid.linewidth": 0.5,
-            "grid.color": "0.78",
-            "axes.edgecolor": "0.10",
-            "axes.linewidth": 0.8,
-            "legend.frameon": False,
-        }
-    )
 
 
 # =============================================================================
