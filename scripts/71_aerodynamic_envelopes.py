@@ -205,19 +205,38 @@ def plot_aerodynamic_envelope(
 # =============================================================================
 
 if __name__ == "__main__":
-
-    # Curated aerodynamic dataset produced by the Chapter 6 filtering script.
+    
+    
+    # from filters import (filter_convergence, 
+    #                      filter_mean_yplus, 
+    #                      filter_coefficient_outliers)
+    
     # INPUT_CSV = Path("./data/processed_filtered_database.csv")   # This is not publicly available
     INPUT_CSV = Path("./data/uav_aid_1000_wing_polars.csv")
-
+    
     OUTPUT_DIR = Path("./figures_tables/chapter_71")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
+    
     configure_matplotlib()
 
     # -------------------------------------------------------------------------
-    # 1. Load curated wing-AoA data
+    # 1. Load wing-AoA data
     # -------------------------------------------------------------------------
+    
+    # # 1. Load all processed wing-AoA solutions
+    # df_processed = pd.read_csv(INPUT_CSV)
+    
+    # # 2. Remove non-converged AoA solutions
+    # df_converged = filter_convergence(df_processed)
+    
+    # # 3. Remove mean-y+ non-compliant solutions
+    # df_yplus_compliant = filter_mean_yplus(df_converged)
+    
+    # # 4. Remove hard-threshold and per-AoA 3-IQR coefficient outliers
+    # df_filtered = filter_coefficient_outliers(df_yplus_compliant)
+    
+    # df = prepare_dataframe(df_filtered)
+    
     raw_df = pd.read_csv(INPUT_CSV)
     df = prepare_dataframe(raw_df)
 
