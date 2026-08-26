@@ -31,16 +31,13 @@ def load_trained_bgan(model_dir: str):
 
 
 
-
 # =============================================================================
 # INFER B-GAN (latent --> coordinates)
 # =============================================================================
 
-def latent_to_coordinates(
-    latent_vector: np.ndarray,
-    gan_model,
-    noise_vectors: np.ndarray,
-) -> np.ndarray:
+def latent_to_coords(latent_vector: np.ndarray,
+                     gan_model,
+                     noise_vectors: np.ndarray) -> np.ndarray:
     
     latent = np.asarray(latent_vector, dtype=float).reshape(1, -1)
 
@@ -177,9 +174,9 @@ if __name__ == "__main__":
     # Define a common x-grid for resampling the airfoil coordinates
     x_common = 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, 201)))
     
-    coordinates = latent_to_coordinates(latent_vector,
-                                        bgan,
-                                        noise_vectors)
+    coordinates = latent_to_coords(latent_vector,
+                                   bgan,
+                                   noise_vectors)
     x, yu, yl = resample_coordinates(coordinates, 
                                      x_common)
     
