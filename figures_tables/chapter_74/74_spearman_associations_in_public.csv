@@ -1,0 +1,4 @@
+relationship,x_variable,y_variable,count,spearman_rho,p_value,expected_direction,expected_direction_observed,interpretation_note
+Lift-curve slope versus aspect ratio,AR,CL_alpha_per_rad,975,0.36254201936347563,1.1814954541505488e-31,positive,True,Association only; the constrained design space contains dependencies between variables.
+Maximum L/D versus aspect ratio,AR,L_D_max,1000,0.6004006684006684,5.545527582334273e-99,positive,True,Association only; the constrained design space contains dependencies between variables.
+Minimum drag versus Reynolds number,Re,CD_min,1000,-0.5871515140399396,1.0491247728734194e-93,negative,True,Association only; the constrained design space contains dependencies between variables.
