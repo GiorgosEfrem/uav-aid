@@ -1,0 +1,16 @@
+{
+    "num_hidden_dims": 3,
+    "hidden_dim_0": 76,
+    "hidden_dim_1": 73,
+    "hidden_dim_2": 194,
+    "dropout": 0.2383732898599755,
+    "batch_size": 100,
+    "learning_rate": 0.0029310838540399517,
+    "weight_decay": 2.60698619688521e-05,
+    "layernorm_0": "False",
+    "layernorm_1": "False",
+    "layernorm_2": "False",
+    "lambda_cl": 1.0,
+    "lambda_cd": 1.0,
+    "lambda_cm": 1.0
+}
