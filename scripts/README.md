@@ -4,7 +4,7 @@ Python scripts for design-space construction, subset selection, and aerodynamic 
 
 ## Scope and reproducibility
 
-- All paths below are relative to repository root: `/home/runner/work/uav-aid/uav-aid`.
+- All paths below are relative to the repository root (the directory where you cloned this repository).
 - Run scripts from repository root so their `./data/...` and `./figures_tables/...` paths resolve correctly.
 - Scripts that require non-public inputs are marked explicitly.
 
