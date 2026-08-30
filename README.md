@@ -2,61 +2,64 @@
 
 **UAV-AID (UAV Aerodynamic Information Dataset)** is a three-dimensional steady-RANS aerodynamic dataset for fixed-wing UAV lifting surfaces, spanning broad variations in planform geometry, airfoil shape, scale, Reynolds number, and angle of attack. This repository provides the public UAV-AID datasets together with the code required to reproduce their selection, audit, aerodynamic characterization, and machine-learning benchmark workflows.
 
----
 
 ## Dataset at a glance
 
 | Property | Value |
 |---|---|
-| Design-space registry | 10,000 wings |
-| CFD production population | 5,572 wings |
-| Wings with aerodynamic CFD results | 5,448 wings |
-| Aerodynamic CFD records | 64,422 wing–AoA cases |
+| Design-space registry | 10,000 conventional & BWB UAV lifting surfaces |
+| CFD production population & CFD records | 5,572 wings · 64,422 wing–AoA cases|
 | Curated aerodynamic population | 5,352 wings · 52,471 retained wing–AoA records |
-| Public aerodynamic-polar release | 1,000 wings · geometry-wise AoA polars |
-| Nested full-CFD release | 100 wings · subset of the 1,000-wing release |
+| **Public aerodynamic-coefficients dataset** | 1,000 filtered wings · 10,438 filtered wing–AoA records |
+| **Nested full-CFD release** | 100 wings · subset of the 1,000-wing release |
 | Nominal AoA schedule | −4° to 21° · up to 14 scheduled angles |
-| UAV scale classes | Class I · Class II · Class III |
-| CFD method | 3D steady RANS · \(k\)-\(\omega\) SST |
+| CFD method | 3D steady RANS · k-ω SST |
+| Wing planform parametrization | 11 geometric parameters 
 | Airfoil representation | 3 × 8-D B-GAN latent vectors · generator trained on UIUC airfoils |
-| Operating altitude | Sea level |
-| Code licence | MIT |
-| Data licence | CC BY 4.0 |
 
----
 
-## What UAV-AID contains
 
-UAV-AID follows a traceable hierarchy from the original design-space registry to the two nested public releases:
+## Dataset hierarchy and public releases
 
-```mermaid
-flowchart LR
-    A["10,000-wing<br/>design-space registry"]
-    -->|"CFD campaign"| B["5,572-wing<br/>production population"]
+The UAV-AID production and curation workflow is summarized below.
 
-    B --> C["5,448 wings with CFD results<br/>64,422 wing–AoA records"]
+![UAV-AID dataset hierarchy and curation workflow](<figures_tables/data audit flowchart.drawio.png>)
 
-    C -->|"convergence + mean y⁺<br/>+ coefficient-quality filtering"| D["Curated aerodynamic population<br/>5,352 wings · 52,471 records"]
+*Figure 1. Hierarchical relationship between the registered design-space population, the processed CFD population, the wings with aerodynamic results, and the successive filtering stages used to define the final curated aerodynamic subset.*
 
-    D -->|"deterministic<br/>space-filling selection"| E["Public 1,000-wing<br/>polar dataset"]
+Starting from the **10,000 registered wings**, CFD production was initiated for **5,572 processed wings**. Of these, **5,448 wings** produced aerodynamic results, corresponding to **64,422 wing–AoA records**. The available aerodynamic data were then subjected to a hierarchical curation procedure consisting of:
 
-    E -->|"deterministic<br/>space-filling selection"| F["Nested 100-wing<br/>full-CFD dataset"]
-```
+1. retaining cases with aerodynamic results;
+2. CFD convergence filtering;
+3. surface-mean $y^+$ compliance filtering; and
+4. coefficient-based filtering.
 
-The **10,000-wing registry** defines the intended UAV-oriented geometric and operating-condition space. CFD production was initiated for **5,572** registry configurations, of which **5,448** produced at least one aerodynamic result. A reproducible quality-control procedure was then applied at the individual wing–AoA level using convergence, surface-mean \(y^+\), and aerodynamic-coefficient criteria.
+The final **curated aerodynamic subset** contains **5,352 wings** and **52,471 retained wing–AoA records**. This curated population forms the parent population for the public UAV-AID releases.
 
-The resulting curated aerodynamic population forms the parent population for the two public releases. The **1,000-wing polar dataset** provides coefficient-level aerodynamic data, while the nested **100-wing full-CFD dataset** provides selected geometries, meshes, solver files, histories, and distributed surface-field data.
+### Public 1,000-wing aerodynamic-coefficients dataset
 
----
+A deterministic space-filling subset of **1,000 wings** is selected from the curated aerodynamic population. The release provides aerodynamic coefficients corresponding to the scheduled AoA range for each selected geometry (geometry-wise aerodynamic polars)together with the corresponding planform variables, B-GAN latent coordinates, cartesian airfoil coordinates, operating conditions, aerodynamic coefficients, and retained numerical-quality metadata.
+
+### Nested 100-wing full-CFD dataset
+
+A second deterministic space-filling selection is performed from the frozen 1,000-wing public release to define the **100-wing full-CFD subset**. This nested release provides the corresponding high-fidelity CFD assets, including geometry files, computational meshes, solver files, force and moment histories, case metadata, and distributed surface-field data.
+
+The two public datasets should therefore be interpreted as **nested subsets of the final curated aerodynamic population**.
+
+
 
 ## UAV design-space overview
 
 Each lifting surface is represented by **two trapezoidal planform sections** defined across three spanwise stations: centerline, kink, and tip.
 
+![Parametric wing planform representation](<figures_tables/UAV parametrization.png>)
+
+*Figure 2. Parametric wing planform representation*
+
 The sampled geometric space contains:
 
 - **Planform geometry — 11 variables**  
-  Two span parameters, three chord lengths, two sweep angles, two twist angles, and two dihedral angles.
+  Two span parameters, three chord lengths, two sweep angles, two twist angles, and two dihedral angles. As shown in Figure 2.
 
 - **Airfoil geometry — 24 variables**  
   Three independently sampled eight-dimensional B-GAN latent vectors defining the centerline, kink, and tip airfoils.
@@ -71,210 +74,65 @@ Design-space sampling is implemented in
 Airfoil coordinates for the public 1,000-wing release are stored in
 [`data/uav_aid_1000_wing_airfoils.csv`](data/uav_aid_1000_wing_airfoils.csv).
 
----
 
-## Public datasets
-
-### 1,000-wing aerodynamic-polar dataset
-
-The public polar release is a deterministic, space-filling subset selected from the curated aerodynamic population. Selection uses the 11 planform variables, 24 B-GAN latent coordinates, velocity, and \(\log_{10}(Re)\), giving a **37-feature selection space**. Aerodynamic coefficients are not used in the selection metric.
-
-| File | Description |
-|---|---|
-| [`data/uav_aid_1000_wing_polars.csv`](data/uav_aid_1000_wing_polars.csv) | 10,438 rows; one row per retained wing–AoA pair. Includes `Wing_ID`, AoA, 11 planform variables, 24 B-GAN latent variables, derived geometry, operating conditions, aerodynamic coefficients, and retained numerical-quality metadata. |
-| [`data/uav_aid_1000_wing_airfoils.csv`](data/uav_aid_1000_wing_airfoils.csv) | Airfoil \((x,y)\) coordinates for the centerline, kink, and tip sections of all 1,000 released wings. |
-| [`data/public_1000_ids.csv`](data/public_1000_ids.csv) | Frozen `Wing_ID` list defining the 1,000-wing public release. |
-
-### Nested 100-wing full-CFD dataset
-
-The full-CFD release contains 100 wings selected from the frozen 1,000-wing polar population using the same deterministic space-filling methodology.
-
-| File | Description |
-|---|---|
-| [`data/public_100_ids.csv`](data/public_100_ids.csv) | Frozen `Wing_ID` list defining the 100-wing full-CFD release. |
-| [`data/public_100_wing_coverage_audit.csv`](data/public_100_wing_coverage_audit.csv) | Design-space coverage audit for the nested 100-wing subset. |
-
-The separately distributed full-CFD data include, where available:
-
-- parametric wing definitions and airfoil coordinates;
-- OpenVSP and CAD geometry;
-- computational meshes;
-- Fluent case and solution files;
-- aerodynamic force and moment histories;
-- case-level numerical metadata;
-- surface pressure and wall-shear field data.
-
-See [Dataset / paper access and citation](#dataset--paper-access-and-citation).
-
-### Additional registry files
-
-| File | Description |
-|---|---|
-| [`data/initial_10000_wing_population.csv`](data/initial_10000_wing_population.csv) | Full 10,000-wing design-space registry containing geometry and operating-condition information. |
-| [`data/processed_5572_ids.csv`](data/processed_5572_ids.csv) | Frozen `Wing_ID` list defining the 5,572-wing CFD production population. |
-
----
 
 ## Repository structure
 
 ```text
 uav-aid/
-├── data/                          # Public dataset files and frozen ID lists
-├── scripts/                       # Dataset analysis, audit, plotting, and selection
-│   └── README.md                  # Script inventory, inputs, outputs, and commands
-├── figures_tables/                # Pre-generated manuscript/public-release outputs
-│   ├── chapter_33/                # Design-space maps and distributions
-│   ├── chapter_5/                 # CFD production summary
-│   ├── chapter_611/               # Design-space/subset representativeness
-│   ├── chapter_612/               # Convergence-rate diagnostics
-│   ├── chapter_613/               # Near-wall y⁺ diagnostics
-│   ├── chapter_614/               # Coefficient-quality checks
-│   ├── chapter_71/                # Aerodynamic envelopes
-│   ├── chapter_72/                # Polar-derived characteristics
-│   ├── chapter_73/                # Stall-related behavior
-│   └── chapter_74/                # Geometry/operating-condition trends
-├── ml_tasks/                      # Machine-learning benchmark workflows
-│   ├── mlp/                       # MLP aerodynamic surrogate
-│   └── gdl/                       # Geometric deep-learning benchmark
-├── airfoil_bgan/                  # B-GAN checkpoint and reconstruction utilities
-├── LICENSE                        # MIT licence for source code
-└── LICENSE-DATA.md                # CC BY 4.0 licence for released data
+├── data/                 # Public dataset files and frozen ID lists
+├── scripts/              # Dataset analysis, audit, plotting, and selection
+│   └── README.md         # Script inventory, inputs, outputs, and commands
+├── figures_tables/       # Pre-generated manuscript/public-release outputs
+│   ├── chapter_33/       # Design-space maps and distributions
+│   ├── chapter_5/        # CFD production summary
+│   ├── chapter_611/      # Design-space/subset representativeness
+│   ├── chapter_612/      # Convergence-rate diagnostics
+│   ├── chapter_613/      # Near-wall y⁺ diagnostics
+│   ├── chapter_614/      # Coefficient-quality checks
+│   ├── chapter_71/       # Aerodynamic envelopes
+│   ├── chapter_72/       # Polar-derived characteristics
+│   ├── chapter_73/       # Stall-related behavior
+│   └── chapter_74/       # Geometry/operating-condition trends
+├── ml_tasks/             # Machine-learning benchmark workflows
+│   ├── mlp/              # MLP aerodynamic surrogate
+│   └── gdl/              # Geometric deep-learning benchmark
+├── airfoil_bgan/         # B-GAN checkpoint and reconstruction utilities
+├── LICENSE               # MIT licence for source code
+└── LICENSE-DATA.md       # CC BY 4.0 licence for released data
 ```
 
 For folder-level details, use the README file located inside each major repository directory.
 
----
 
-## Quick start
 
-### Core analysis dependencies
+## Dependencies
 
-Most dataset-analysis and plotting scripts require:
+For most workflows Python 3.9 or newer is recommended. Machine-learning workflows have additional dependencies documented in their respective subdirectories. These should be installed only when the corresponding workflow is required.
 
-```text
-numpy
-pandas
-matplotlib
-scipy
-```
+* numpy
+* pandas
+* scipy
+* matplotlib
+* seaborn
+* pytorch
+* scikit-learn
+* tensorflow
 
-Install them with:
 
-```bash
-pip install numpy pandas matplotlib scipy
-```
-
-Machine-learning and B-GAN workflows have additional dependencies documented in their respective subdirectories. Avoid installing all optional ML frameworks unless those workflows are required.
-
-Run repository scripts from the **repository root** so that relative paths to `data/` and `figures_tables/` resolve correctly.
-
-### Example — design-space plots
-
-```bash
-python scripts/33_design_space_plots.py
-```
-
-Input:
-
-```text
-data/initial_10000_wing_population.csv
-```
-
-Output:
-
-```text
-figures_tables/chapter_33/
-```
-
-### Example — aerodynamic-envelope analysis
-
-```bash
-python scripts/71_aerodynamic_envelopes.py
-```
-
-Input:
-
-```text
-data/uav_aid_1000_wing_polars.csv
-```
-
-Output:
-
-```text
-figures_tables/chapter_71/
-```
-
-For the complete script inventory, required inputs, generated outputs, and exact commands, see
-[`scripts/README.md`](scripts/README.md).
-
----
-
-## Manuscript analyses and reproducibility
-
-The public repository distinguishes between:
-
-- **exactly reproducible analyses**, for which the manuscript input data are public;
-- **public-release analogues**, which reproduce the same analysis on the released 1,000- or 100-wing subsets;
-- **production-level analyses**, which require the complete non-public production database.
-
-This distinction is intentional: the public releases provide reproducible dataset-use workflows without implying that every production-level audit figure can be regenerated from public data alone.
-
-| Manuscript section | Analysis | Repository script | Public repository support |
-|---|---|---|---|
-| §3.3 | Design-space definition and coverage | [`scripts/33_design_space_plots.py`](scripts/33_design_space_plots.py) | **Exact** |
-| §6.1.1 | Design-space / subset representativeness | [`scripts/611_design_space_representativeness.py`](scripts/611_design_space_representativeness.py) | **Public-release analogue** |
-| §6.1.2 | AoA-level convergence audit | — | **Requires non-public production data** |
-| §6.1.3 | Near-wall \(y^+\) diagnostics | [`scripts/613_yplus_quality_diagnostics.py`](scripts/613_yplus_quality_diagnostics.py) | **Public-release analogue where applicable** |
-| §6.1.4 | Coefficient-quality checks | [`scripts/614_coefficient_quality_checks.py`](scripts/614_coefficient_quality_checks.py) | **Production-level exact audit requires non-public data** |
-| §7.1 | Global aerodynamic envelopes | [`scripts/71_aerodynamic_envelopes.py`](scripts/71_aerodynamic_envelopes.py) | **Public-release analogue** |
-| §7.2 | Polar-derived aerodynamic characteristics | [`scripts/72_aerodynamic_polar_characteristics.py`](scripts/72_aerodynamic_polar_characteristics.py) | **Public-release analogue** |
-| §7.3 | Stall-related behavior | [`scripts/73_stall_behavior.py`](scripts/73_stall_behavior.py) | **Public-release analogue** |
-| §7.4 | Geometry and operating-condition trends | [`scripts/74_aerodynamic_design_trends.py`](scripts/74_aerodynamic_design_trends.py) | **Public-release analogue** |
-
-Pre-generated manuscript and public-release figures/tables are stored under
-[`figures_tables/`](figures_tables/).
-
----
-
-## Public-subset selection
-
-The 1,000-wing release is selected from the curated aerodynamic population and therefore requires the non-public processed database:
-
-```bash
-python scripts/select_public_1000_wings.py
-```
-
-The nested 100-wing release is selected directly from the frozen 1,000-wing public population:
-
-```bash
-python scripts/select_public_100_wings.py
-```
-
-Both workflows use deterministic farthest-point/maximin selection after normalization of the selected design and operating-condition features.
-
----
 
 ## Machine-learning benchmarks
 
 The repository includes reproducible machine-learning workflows for aerodynamic surrogate modelling.
 
-### MLP aerodynamic surrogate
+### Neural Network aerodynamic surrogate
 
-```bash
-# Generate frozen train/validation/test splits
-python ml_tasks/uav_aid_data_splits.py
+This section should contain the machine learning task and an image representing the model.
 
-# Train the MLP baseline
-python ml_tasks/mlp/train_mlp.py
+### GDL task (to be determined)
 
-# Run inference with the trained model
-python ml_tasks/mlp/infer_mlp.py
-```
+This section should contain the machine learning task and an image representing the model.
 
-Additional geometric deep-learning workflows are documented under
-[`ml_tasks/gdl/`](ml_tasks/gdl/).
-
----
 
 ## Intended uses
 
@@ -283,22 +141,21 @@ UAV-AID is intended for research tasks including:
 - aerodynamic coefficient and polar surrogate modelling;
 - geometry-to-aerodynamics learning;
 - UAV wing design-space exploration;
-- data-driven modelling of nonlinear lift behavior and stall onset;
 - geometric or graph deep learning using distributed wing-surface fields;
 - benchmarking reduced-order and machine-learning aerodynamic models;
 - reproducible evaluation of aerodynamic learning methods across a broad finite-wing design space.
 
----
 
 ## Scope and limitations
 
 - **Configuration scope** — UAV-AID represents isolated lifting surfaces. Fuselage, empennage, propulsion-system, and complete-aircraft interference effects are not included unless explicitly represented by a configuration.
 
-- **Numerical model** — all production simulations use three-dimensional steady RANS with the fully turbulent \(k\)-\(\omega\) SST model.
+- **Numerical model** — all production simulations use three-dimensional steady RANS with the fully turbulent k-ω
+SST model.
 
 - **Low-Reynolds-number interpretation** — configurations at low and transitional Reynolds numbers are still evaluated with the fully turbulent RANS formulation; no explicit transition model is used.
 
-- **Stall and post-stall behavior** — the AoA schedule extends toward stall onset, but the dataset is not intended as a post-stall database. Further AoA points are not simulated after the adopted stall criterion is triggered.
+- **Stall and post-stall behavior** — the AoA schedule extends toward stall onset, but the dataset is not intended as a post-stall database.
 
 - **Polar completeness** — not every wing contains a valid solution at every scheduled AoA. High-AoA availability is reduced by stall-triggered termination, numerical non-convergence, and subsequent data-quality filtering.
 
@@ -308,7 +165,6 @@ UAV-AID is intended for research tasks including:
 
 - **Public release size** — the coefficient-level public release contains 1,000 wings, while full CFD solution data are provided for a nested 100-wing subset. The complete production database is not publicly distributed.
 
----
 
 ## Dataset / paper access and citation
 

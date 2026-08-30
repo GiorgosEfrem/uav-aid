@@ -19,7 +19,7 @@ TEST_PERCENTAGE = 0.1
 #### Load UAV-AID database ####
 print("\n1. Loading uav-aid curated aerodynamics database", flush=True)
 uav_aid_df = pd.read_csv(UAV_AID_1000_DATASET)
-print('Aero DataFrame info:', flush=True)
+print('DataFrame info:', flush=True)
 print(f'\tColumns: {uav_aid_df.columns}', flush=True)
 print(f'\tNumber of rows:{len(uav_aid_df)}', flush=True)
 print(f"\tNumber of Unique Wing_IDs: {len(uav_aid_df['Wing_ID'].unique())}", flush=True)
