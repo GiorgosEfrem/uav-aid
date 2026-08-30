@@ -107,7 +107,7 @@ uav-aid/
 │   ├── chapter_614/               # Coefficient quality checks
 │   ├── chapter_71/                # Aerodynamic envelopes
 │   ├── chapter_72/                # Polar characteristics
-│   ├── chapter_73/                # Stall behaviour
+│   ├── chapter_73/                # Stall behavior
 │   └── chapter_74/                # Aerodynamic design trends
 ├── ml_tasks/                      # Machine-learning benchmark baselines
 │   ├── mlp/                       # MLP aerodynamic surrogate
@@ -229,8 +229,9 @@ Pre-generated manuscript figures and tables are committed under
   control surfaces are excluded.
 - **AoA range**: −4° to 21°; not all wings have converged solutions at every
   scheduled angle.
-- **Operating conditions**: sea-level ISA atmosphere; altitude effects enter
-  only through the sampled velocity and Reynolds number range.
+- **Operating conditions**: altitude is sampled within the design space and
+  atmosphere properties (density, viscosity) are derived from ISA at that
+  altitude; the sampled range does not extend to high-altitude regimes.
 - **Airfoil parametrisation**: all sections are B-GAN reconstructions of UIUC
   database airfoils; highly cambered or non-UIUC-type sections are outside the
   trained manifold.
