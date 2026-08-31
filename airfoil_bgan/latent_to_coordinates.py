@@ -3,9 +3,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-from gan import GAN
 from scipy.interpolate import PchipInterpolator
-
+from .gan import GAN
 
 
 # =============================================================================
