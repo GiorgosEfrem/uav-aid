@@ -52,7 +52,7 @@ The two public datasets should therefore be interpreted as **nested subsets of t
 
 Each lifting surface is represented by **two trapezoidal planform sections** defined across three spanwise stations: centerline, kink, and tip.
 
-![Parametric wing planform representation](<figures_tables/UAV parametrization.png>)
+![Parametric wing planform representation](<figures_tables/INDIANA_design_space.png>)
 
 *Figure 2. Parametric wing planform representation*
 
@@ -166,6 +166,7 @@ SST model.
 - **Public release size** — the coefficient-level public release contains 1,000 wings, while full CFD solution data are provided for a nested 100-wing subset. The complete production database is not publicly distributed.
 
 
+
 ## Dataset / paper access and citation
 
 > **TODO:** Insert the public dataset repository URL and DOI once the release record is finalized.
@@ -174,17 +175,7 @@ SST model.
 
 > **TODO:** Add the recommended BibTeX citation block.
 
----
 
-## Licence
-
-| Component | Licence |
-|---|---|
-| Source code (`scripts/`, `ml_tasks/`, `airfoil_bgan/`) | [MIT](LICENSE) — © 2026 UAV-iRC |
-| Released datasets and generated figures (`data/`, `figures_tables/`) | [CC BY 4.0](LICENSE-DATA.md) |
-| B-GAN checkpoint (`airfoil_bgan/bgan_8_0/`) | See [`airfoil_bgan/THIRD_PARTY_NOTICES.md`](airfoil_bgan/THIRD_PARTY_NOTICES.md) |
-
----
 
 ## Acknowledgements
 
@@ -196,7 +187,6 @@ The B-GAN airfoil parametrisation is based on the Bézier-GAN implementation of 
 [`airfoil_bgan/THIRD_PARTY_NOTICES.md`](airfoil_bgan/THIRD_PARTY_NOTICES.md)
 for full attribution.
 
----
 
 ## Contact
 
