@@ -221,8 +221,7 @@ __marimo__/
 # UAV-AID large CFD files - never commit to GitHub
 # ============================================================
 
-full_cfd/
-data/full_cfd/
+data/coord_seligFmt/
 
 *.cas.h5
 *.dat.h5
