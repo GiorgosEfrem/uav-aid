@@ -12,13 +12,13 @@ distributed CFD surface-field prediction is under development.
 
 | Task | Dataset | Prediction target | Status |
 |---|---|---|---|
-| MLP aerodynamic surrogate | Public 1,000-wing aerodynamic-coefficients dataset | \(C_L\), \(C_D\), \(C_{m,0}\) | **Ready** |
+| MLP aerodynamic surrogate | Public 1,000-wing aerodynamic-coefficients dataset | $C_L$, $C_D$, $C_{m,0}$ | **Ready** |
 | INR / geometric deep learning | Nested 100-wing full-CFD dataset | Surface pressure and wall-shear fields | **Under development** |
 
 Run all commands below from the **repository root**, since the scripts use
 relative paths to `data/` and `ml_tasks/`.
 
----
+
 
 ## Directory structure
 
@@ -53,7 +53,7 @@ ml_tasks/
 └── uav_aid_100_field_data_splits.py
 ```
 
----
+
 
 # MLP aerodynamic surrogate
 
@@ -61,9 +61,9 @@ ml_tasks/
 
 The MLP benchmark predicts the global aerodynamic coefficients
 
-\[
-C_L,\qquad C_D,\qquad C_{m,0}
-\]
+
+$[C_L$, $C_D$, $C_{m,0}]$
+
 
 for a UAV wing at a specified angle of attack.
 
@@ -81,7 +81,7 @@ The model inputs are grouped as follows:
 | Airfoil geometry | 24 B-GAN latent coordinates |
 | Derived geometry | MAC, aspect ratio, reference surface |
 | Angle of attack | AoA and engineered polynomial/trigonometric terms |
-| Operating condition | Velocity, Reynolds number, \(\ln(Re)\), Mach number, dynamic pressure |
+| Operating condition | Velocity, Reynolds number, $ln(Re)$, Mach number, dynamic pressure |
 
 The exact feature order used by the trained model is stored in
 [`mlp/model_files/features.pkl`](mlp/model_files/features.pkl).
@@ -89,24 +89,17 @@ The exact feature order used by the trained model is stored in
 The prediction targets are stored in
 [`mlp/model_files/targets.pkl`](mlp/model_files/targets.pkl).
 
----
+
 
 ## Model architecture
 
 The benchmark uses the `WingMLP` feed-forward neural network defined in
 [`mlp/mlp_model.py`](mlp/mlp_model.py).
 
-The model consists of repeated
-
-```text
-Linear → optional LayerNorm → SiLU → Dropout
-```
-
-blocks followed by a final linear output layer predicting the three aerodynamic
+The model consists of repeated [Linear → LayerNorm → SiLU → Dropout] blocks followed by a final linear output layer predicting the three aerodynamic
 coefficients.
 
-The released benchmark configuration uses **three hidden layers**. The complete
-architecture and training hyperparameters are stored in:
+The released benchmark configuration uses **three hidden layers**. The complete architecture and training hyperparameters are stored in:
 
 [`mlp/model_files/mlp_hyperparameters.json`](mlp/model_files/mlp_hyperparameters.json)
 
@@ -116,28 +109,14 @@ architecture and training hyperparameters are stored in:
 ![UAV-AID MLP aerodynamic surrogate architecture](PATH_TO_FIGURE)
 -->
 
----
+
 
 ## Dataset split
 
-The public 1,000-wing dataset is divided into fixed training, validation, and
-test populations using:
+The public 1,000-wing dataset is divided into fixed training, validation, and test populations through `ml_tasks/uav_aid_1000_data_splits.py` which takes as input the `uav_aid_1000_wing_polars.csv`
 
-```bash
-python ml_tasks/uav_aid_1000_data_splits.py
-```
 
-Input:
-
-```text
-data/uav_aid_1000_wing_polars.csv
-```
-
-The split is performed at the **Wing_ID level**, rather than at the individual
-wing–AoA row level. Consequently, all available AoA records belonging to a
-given wing remain within the same dataset partition, preventing aerodynamic
-information from the same geometry from appearing in both training and
-evaluation populations.
+The split is performed at the **Wing_ID level**, rather than at the individual wing–AoA row level. Consequently, all available AoA records belonging to a given wing remain within the same dataset partition, preventing aerodynamic information from the same geometry from appearing in both training and evaluation populations.
 
 The frozen split contains:
 
@@ -147,25 +126,17 @@ The frozen split contains:
 | Validation | 200 | `val_data_200.csv` |
 | Test | 100 | `test_data_100.csv` |
 
-The generated files are stored under:
-
-```text
-ml_tasks/mlp/model_files/data_splits/
-```
+The generated files are stored under: `ml_tasks/mlp/model_files/data_splits/`
 
 The split-generation script also constructs the derived aerodynamic input
 features used during model training, including AoA transformations, dynamic
 pressure, and logarithmic Reynolds number.
 
----
+
 
 ## Training
 
-Train the benchmark model from the repository root using:
-
-```bash
-python ml_tasks/mlp/train_mlp.py
-```
+Train the benchmark model from the repository root using: `ml_tasks/mlp/train_mlp.py`
 
 The training workflow uses:
 
@@ -181,17 +152,15 @@ The current benchmark uses:
 - `SEED = 42`
 - `120` training epochs
 - separate standardized feature and target spaces
-- equal loss weighting for \(C_L\), \(C_D\), and \(C_{m,0}\)
+- equal loss weighting for $C_L$, $C_D$, and $C_{m,0}$
 - validation loss for selection of the retained model checkpoint
 
-The model state corresponding to the best validation result is written to:
-
+The model state corresponding to the best validation result is written to: `
 ```text
 ml_tasks/mlp/model_files/trained_model_state.pth
 ```
 
 Additional training metadata are stored in:
-
 ```text
 trained_state_results.json
 training_history.json
@@ -200,36 +169,26 @@ training_history.json
 The committed benchmark checkpoint corresponds to the best validation state
 obtained during the released training run.
 
----
 
 ## Hyperparameter optimization
 
-The MLP architecture and training configuration can be optimized using:
+The MLP architecture and training configuration can be optimized using: `ml_tasks/mlp/optimize_mlp.py`
 
-```bash
-python ml_tasks/mlp/optimize_mlp.py
-```
 
 Optimization results are stored under:
-
 ```text
 ml_tasks/mlp/model_files/optimization/
 ```
 
-Running the optimization procedure is **not required** to reproduce inference
-with the released benchmark model. The selected configuration is already
-provided in:
-
+Running the optimization procedure is **not required** to reproduce inference with the released benchmark model. The selected configuration is already provided in:
 ```text
 ml_tasks/mlp/model_files/mlp_hyperparameters.json
 ```
 
----
 
-## Pretrained model and inference
+## Pre-trained model and inference
 
-A trained MLP benchmark and the preprocessing objects required to reproduce its
-predictions are distributed with the repository.
+A trained MLP benchmark and the preprocessing objects required to reproduce its predictions are distributed with the repository.
 
 The principal released artifacts are:
 
@@ -245,43 +204,35 @@ The principal released artifacts are:
 | `training_history.json` | Epoch-wise training and validation history |
 
 Inference on the frozen 100-wing test population can be reproduced with:
+`python ml_tasks/mlp/infer_mlp.py`
 
-```bash
-python ml_tasks/mlp/infer_mlp.py
-```
+The script loads the saved model, feature definitions, target definitions, and scalers before evaluating the test population.
 
-The script loads the saved model, feature definitions, target definitions, and
-scalers before evaluating the test population.
-
-In addition to predictions at the retained CFD AoA points, the script evaluates
-each test wing over an AoA sweep from **−4° to 23° in 1° increments**, allowing
-continuous inspection of the predicted aerodynamic polar within that range.
+In addition to predictions at the retained CFD AoA points, the script evaluates each test wing over an AoA sweep from **−4° to 23° in 1° increments**, allowing continuous inspection of the predicted aerodynamic polar within that range.
 
 Results are written to:
-
 ```text
 ml_tasks/mlp/model_files/mlp_test_inference_results.csv
 ```
 
 The output contains:
 
-```text
-Wing_ID
-AoA
-CL_true
-CL_pred
-CD_true
-CD_pred
-CM0_true
-CM0_pred
-existing_truth
-```
+* Wing_ID
+* AoA
+* CL_true
+* CL_pred
+* CD_true
+* CD_pred
+* CM0_true
+* CM0_pred
+* existing_truth
+
 
 `existing_truth` identifies whether the corresponding AoA has a retained CFD
 reference value or represents an inference-only point along the generated AoA
 sweep.
 
----
+
 
 ## Training and evaluation outputs
 
@@ -291,7 +242,7 @@ inspect the benchmark without retraining the model.
 These include:
 
 - training and validation loss histories;
-- coefficient \(R^2\) histories;
+- coefficient $R^2$ histories;
 - predicted-versus-reference coefficient plots;
 - polar-derived aerodynamic diagnostics;
 - the frozen train/validation/test datasets;
@@ -304,7 +255,7 @@ Generated figures are stored under:
 ml_tasks/mlp/model_files/figures/
 ```
 
----
+
 
 ## Reproducibility
 
@@ -317,27 +268,22 @@ training and evaluation:
 - committed feature and target definitions;
 - fitted feature and target scalers;
 - committed hyperparameters;
-- pretrained PyTorch model weights;
+- pre-trained PyTorch model weights;
 - stored training history and checkpoint metrics;
 - committed test-population inference results.
 
-This allows users either to retrain the supplied benchmark or to evaluate the
-released pretrained model directly.
+This allows users either to retrain the supplied benchmark or to evaluate the released pretrained model directly.
 
----
+
 
 # INR / geometric deep-learning benchmark
 
 > **Status: Under development**
 
-A second UAV-AID benchmark is being developed for the nested 100-wing full-CFD
-dataset.
+A second UAV-AID benchmark is being developed for the nested 100-wing full-CFD dataset.
 
 The workflow uses an **implicit neural representation (INR)** conditioned on
-wing geometry and operating-condition information to predict distributed wing
-surface quantities. The current implementation considers surface pressure and
-wall-shear components and provides utilities for recovering global aerodynamic
-coefficients from the predicted surface fields.
+wing geometry and operating-condition information to predict distributed wing surface quantities. The current implementation considers surface pressure and wall-shear components and provides utilities for recovering global aerodynamic coefficients from the predicted surface fields.
 
 Development scripts are currently located under:
 
