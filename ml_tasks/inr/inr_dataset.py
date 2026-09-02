@@ -5,8 +5,7 @@ from torch_geometric.data import Data, InMemoryDataset
 ################################## CUSTOM INR DATASET ##################################
 class WingINRDataset(InMemoryDataset):
     def __init__(self,
-                 df_fields,
-                 df_aero,
+                 df_fields, df_aero,
                  X_node_tensor, y_node_tensor,
                  X_global_tensor, y_global_tensor,
                  node_features, node_targets,
@@ -18,20 +17,15 @@ class WingINRDataset(InMemoryDataset):
         
         self.keys = self.df_aero[['Wing_ID', 'AoA']].drop_duplicates().values.tolist()
         
-        # Compute per-wing last simulated AoA from this split’s dataframe
-        self.last_aoa_map = (
-            self.df_aero.groupby('Wing_ID')['AoA'].max().astype(float).to_dict()
-        )
-        
+        self.X_node = X_node_tensor
+        self.y_node = y_node_tensor        
         self.X_global = X_global_tensor
         self.y_global = y_global_tensor
-        self.X_node = X_node_tensor
-        self.y_node = y_node_tensor
         
-        self.global_features = global_features
-        self.global_targets = global_targets
         self.node_features = node_features
         self.node_targets = node_targets
+        self.global_features = global_features
+        self.global_targets = global_targets
         
         super().__init__(None, transform, pre_transform)
         self.data, self.slices = self._build_data_object()
@@ -54,8 +48,7 @@ class WingINRDataset(InMemoryDataset):
                 u=self.X_global[aero_idx].unsqueeze(0).clone().detach(),  # global features
                 y_global=self.y_global[aero_idx].unsqueeze(0).clone().detach(),
                 wing_id=torch.tensor([wing_id], dtype=torch.long),
-                aoa=torch.tensor([aoa], dtype=torch.float32),
-                last_aoa=torch.tensor([self.last_aoa_map[int(wing_id)]], dtype=torch.float32).clone().detach()
+                aoa=torch.tensor([aoa], dtype=torch.float32)
             )
             
             data_list.append(data)

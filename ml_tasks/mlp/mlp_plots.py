@@ -99,6 +99,7 @@ def plot_losses(train_losses=None,
     
     plt.tight_layout()
     plt.savefig(save_path, dpi=300)
+    plt.close(fig)
     
     
 
@@ -151,6 +152,7 @@ def plot_r2_scores(train_r2_scores=None,
 
     plt.tight_layout()
     plt.savefig(save_path, dpi=300)
+    plt.close(fig)
     
 
 
@@ -235,6 +237,7 @@ def plot_pred_vs_truth_mlp(
         
     fig.tight_layout()
     fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 
@@ -295,6 +298,7 @@ def plot_clmax_density_heatmap(
 
     plt.tight_layout()
     fig.savefig(save_path, dpi=dpi)
+    plt.close(fig)
     
 
 
@@ -354,6 +358,7 @@ def plot_cdmin_density_heatmap(
 
     plt.tight_layout()
     fig.savefig(save_path, dpi=dpi)
+    plt.close(fig)
     
     
     

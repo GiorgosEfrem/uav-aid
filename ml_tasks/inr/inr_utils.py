@@ -8,7 +8,6 @@ from inr.inr_model import WingINR
 
 
 
-
 ####################################################################
 # - ENCODE AoA FEATURES IN BOTH NODAL AND GLOBAL FEATURE VECTORS - #
 ####################################################################
@@ -248,8 +247,7 @@ def integrate_fields(x_nodal, x_node_mean, x_node_std,
 
 
 def infer_inr_model(model, x_nodal, x_global, batch_idx, 
-                    node_feature_scaler,
-                    node_target_scaler,
+                    node_feature_scaler, node_target_scaler,
                     global_feature_scaler):
     
     x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=x_nodal.device)

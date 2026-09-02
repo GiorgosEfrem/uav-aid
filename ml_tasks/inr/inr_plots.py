@@ -16,70 +16,52 @@ from scripts.plot_config import configure_matplotlib
 configure_matplotlib()
 
 
-def plot_predictions_vs_truth_inr(
+
+
+def plot_nodal_pred_vs_truth_inr(
     model,
     data_loader,
-    dataset_split_name,
-    nodal_target_names,
-    global_target_names,
-    node_feature_scaler, node_target_scaler,
-    global_feature_scaler,
-    save_path=None,
-    gui=False,
+    target_names,
+    target_scaler,
+    save_path=None
 ):
     model.eval()
-    nodal_true = []
-    nodal_pred = []
     
-    global_true = []
-    global_pred = []
+    true = []
+    pred = []
     
-
     with torch.no_grad():
         device = next(model.parameters()).device
         for batch_data in data_loader:
-            x_nodal = batch_data.x.to(device)
-            y_nodal = batch_data.y.to(device)
-            x_global = batch_data.u.to(device)
-            y_global = batch_data.y_global.to(device)
+            x = batch_data.x.to(device)
+            y = batch_data.y.to(device)
+            u = batch_data.u.to(device)
+            
             batch_idx  = batch_data.batch.to(device)
             
-            # Forward pass
-            node_pred_unsc, global_pred_unsc = infer_inr_model(
-                model,
-                x_nodal, x_global, batch_idx,
-                node_feature_scaler,
-                node_target_scaler,
-                global_feature_scaler
-            ) 
+            pred = model(x, u, batch_idx)
             
-            nodal_true.append(node_target_scaler.inverse_transform(y_nodal.detach().cpu().numpy()))
-            nodal_pred.append(node_pred_unsc)
-            
-            global_true.append(y_global.detach().cpu().numpy())
-            global_pred.append(global_pred_unsc)
+            true.append(target_scaler.inverse_transform(y.detach().cpu().numpy()))
+            pred.append(target_scaler.inverse_transform(pred.detach().cpu().numpy()))
             
     # concatenate along batch dimension
-    nodal_true = np.concatenate(nodal_true, axis=0)
-    nodal_pred = np.concatenate(nodal_pred, axis=0)
-    
-    global_true = np.concatenate(global_true, axis=0)
-    global_pred = np.concatenate(global_pred, axis=0)
+    true = np.concatenate(true, axis=0)
+    pred = np.concatenate(pred, axis=0)
     
     # Nodal targets pred vs truth plots
-    num_nodal_targets = len(nodal_target_names)
-    fig_n, axes_n = plt.subplots(
+    num_targets = len(target_names)
+    fig, axes = plt.subplots(
         1,
-        num_nodal_targets,
-        figsize=(5 * num_nodal_targets, 4),
+        num_targets,
+        figsize=(5 * num_targets, 4),
         squeeze=False,
     )
-    fig_n.suptitle(f"{dataset_split_name}: Nodal Predictions vs Truth")
-    axes_n = axes_n[0]  # 1D list
     
-    for i, ax in enumerate(axes_n):
-        x = nodal_true[:, i]
-        y = nodal_pred[:, i]
+    axes = axes[0]  # 1D list
+    
+    for i, ax in enumerate(axes):
+        x = true[:, i]
+        y = pred[:, i]
         
         # R² for this target
         ss_res = np.sum((y - x) ** 2)
@@ -89,45 +71,93 @@ def plot_predictions_vs_truth_inr(
         lo = float(min(x.min(), y.min()))
         hi = float(max(x.max(), y.max()))
         
-        ax.scatter(x, y, s=8, alpha=0.4, label="Predictions")
+        ax.scatter(x, y, 
+                   s=8, 
+                   alpha=0.4, 
+                   label="Predictions")
         ax.plot([lo, hi], [lo, hi], "r--", linewidth=1.0, label="Ideal Fit")
         
-        ax.set_xlabel("True value")
-        ax.set_ylabel("Predicted value")
-        if nodal_target_names[i] == "cp":
+        ax.set_xlabel("True value [-]")
+        ax.set_ylabel("Predicted value [-]")
+        if target_names[i] == "cp":
             title = f"$c_p$: (R² = {r2:.3f})"
-        elif nodal_target_names[i] == "cf_x":
+        elif target_names[i] == "cf_x":
             title = f"$c_{{f_x}}$: (R² = {r2:.3f})"
-        elif nodal_target_names[i] == "cf_y":
+        elif target_names[i] == "cf_y":
             title = f"$c_{{f_y}}$: (R² = {r2:.3f})"
-        elif nodal_target_names[i] == "cf_z":
+        elif target_names[i] == "cf_z":
             title = f"$c_{{f_z}}$: (R² = {r2:.3f})"
-            
+        
         ax.set_title(title)
         
         ax.grid(True, alpha=0.3)
-        ax.legend(loc="best", fontsize=7)
+        ax.legend(loc="best")
+    
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
-    fig_n.tight_layout()
-    if save_path is not None:
-        fig_n.savefig(os.path.join(save_path, f'nodal_preds_vs_truth_{dataset_split_name}.png'), dpi=300, bbox_inches="tight")
-    if gui:
-        plt.show()
-    plt.close(fig_n)
+
+
+
+
+
+
+
+
+
+
+def plot_global_pred_vs_truth_inr(
+    model,
+    data_loader,
+    global_target_names,
+    node_feature_scaler, node_target_scaler,
+    global_feature_scaler,
+    save_path=None):
+    
+    model.eval()    
+    
+    global_true = []
+    global_pred = []
+    
+
+    with torch.no_grad():
+        device = next(model.parameters()).device
+        for batch_data in data_loader:
+            x_nodal = batch_data.x.to(device)
+            x_global = batch_data.u.to(device)
+            y_global = batch_data.y_global.to(device)
+            batch_idx  = batch_data.batch.to(device)
+            
+            # Forward pass
+            _, global_pred_unsc = infer_inr_model(
+                model,
+                x_nodal, x_global, batch_idx,
+                node_feature_scaler,
+                node_target_scaler,
+                global_feature_scaler
+            ) 
+                        
+            global_true.append(y_global.detach().cpu().numpy())
+            global_pred.append(global_pred_unsc)
+            
+    # concatenate along batch dimension
+    global_true = np.concatenate(global_true, axis=0)
+    global_pred = np.concatenate(global_pred, axis=0)
     
     
     # Global targets pred vs truth plots
     num_global_targets = len(global_target_names)
-    fig_g, axes_g = plt.subplots(
+    fig, axes = plt.subplots(
         1,
         num_global_targets,
         figsize=(5 * num_global_targets, 4),
         squeeze=False,
     )
-    fig_g.suptitle(f"{dataset_split_name}: Global Predictions vs Truth")
-    axes_g = axes_g[0]  # 1D list
     
-    for i, ax in enumerate(axes_g):
+    axes = axes[0]  # 1D list
+    
+    for i, ax in enumerate(axes):
         x = global_true[:, i]
         y = global_pred[:, i]
         
@@ -142,29 +172,23 @@ def plot_predictions_vs_truth_inr(
         ax.scatter(x, y, s=8, alpha=0.4, label="Predictions")
         ax.plot([lo, hi], [lo, hi], "r--", linewidth=1.0, label="Ideal Fit")
         
-        ax.set_xlabel("True value")
-        ax.set_ylabel("Predicted value")
+        ax.set_xlabel("True value [-]")
+        ax.set_ylabel("Predicted value [-]")
         if global_target_names[i] == "CL":
             title = f"$C_L$: (R² = {r2:.3f})"
         elif global_target_names[i] == "CD":
             title = f"$C_D$: (R² = {r2:.3f})"
         elif global_target_names[i] == "Cm_0":
-            title = f"$C_M$: (R² = {r2:.3f})"
+            title = f"$C_{{M,0}}$: (R² = {r2:.3f})"
             
         ax.set_title(title)
         
         ax.grid(True, alpha=0.3)
-        ax.legend(loc="best", fontsize=7)
+        ax.legend(loc="best")
 
-    fig_g.tight_layout()
-    if save_path is not None:
-        fig_g.savefig(os.path.join(save_path, f'global_preds_vs_truth_{dataset_split_name}.png'), dpi=300, bbox_inches="tight")
-    if gui:
-        plt.show()
-    plt.close(fig_g)
-
-
-
+    fig.tight_layout()
+    fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 

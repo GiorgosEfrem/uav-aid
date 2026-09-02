@@ -23,8 +23,7 @@ def train_inr(model,
               is_training_enabled=True, 
               lambdas=torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32),
               collect_metrics=False,
-              r2_acc=None
-            ):
+              r2_acc=None):
     
     lambdas = lambdas.to(device)
     
@@ -55,7 +54,7 @@ def train_inr(model,
         # Backprop
         if is_training_enabled:
             total_loss_batch.backward()
-            optimizer.step()   # Step the optimizer only here after all losses he been backproped
+            optimizer.step()   # Step the optimizer only here after all losses have been backpropagated
         
         
         #### LOGGING ####
@@ -65,7 +64,6 @@ def train_inr(model,
                 update_r2_acc(r2_acc,
                               pred.detach(), y_true,
                               batch_index)
-        
         
         epoch_loss += total_loss_batch.item()   #  weighted
         epoch_per_target_loss += per_target_loss_batch.detach().cpu().numpy()   # not weighted
