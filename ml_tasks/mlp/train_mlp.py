@@ -6,7 +6,6 @@ import json
 import os
 import sys
 
-
 from pathlib import Path
 
 # Add repository root to Python path
@@ -45,13 +44,12 @@ if __name__ == "__main__":
     NUM_WORKERS = 4 if torch.cuda.is_available() else 0
     EPOCHS = 120
     
-    MODEL_FOLDER_PATH = Path("ml_tasks/mlp/model_files")    
+    MODEL_FOLDER_PATH = Path("ml_tasks/mlp/model_files")
     DATASETS_PATH = MODEL_FOLDER_PATH / "data_splits"
     
     HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "mlp_hyperparameters.json"
     with open(HYPERPARAMETERS_FILE, "r") as f:
         hyperparams = json.load(f)
-
     
     PLOT_PATH = MODEL_FOLDER_PATH / "figures"
     if os.path.exists(PLOT_PATH) == False:
@@ -184,8 +182,16 @@ if __name__ == "__main__":
         layernorm=[bool(hyperparams[f"layernorm_{i}"]) for i in range(hyperparams["num_hidden_dims"])],
     ).to(DEVICE)
     
-    optimizer = torch.optim.Adam(model.parameters(), lr=hyperparams["learning_rate"], weight_decay=hyperparams["weight_decay"])
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.5, patience=5)
+    optimizer = torch.optim.Adam(
+        model.parameters(), 
+        lr=hyperparams["learning_rate"], 
+        weight_decay=hyperparams["weight_decay"]
+    )
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer, 
+        factor=0.5, 
+        patience=5
+    )
     print("Done", flush=True)
     
     
@@ -358,20 +364,18 @@ if __name__ == "__main__":
     ################################## PLOTS ##################################
   
         
-    ################################## LOOSES ##################################
-    train_loss = history["train_loss"]; val_loss = history["val_loss"]
+    ################################## LOSSES ##################################
     plot_losses(
-        train_losses=[train_loss.get("CL"), train_loss.get("CD"), train_loss.get("CM0")],
-        val_losses=[val_loss.get("CL"), val_loss.get("CD"), val_loss.get("CM0")],
+        train_losses=[history["train_loss"]["CL"], history["train_loss"]["CD"], history["train_loss"]["CM0"]],
+        val_losses=[history["val_loss"]["CL"], history["val_loss"]["CD"], history["val_loss"]["CM0"]],
         target_names=["CL", "CD", "CM0"],
         save_path=os.path.join(PLOT_PATH, "loss_history.png")
     )
     
     ################################## R2 ##################################
-    train_r2 = history["train_r2"]; val_r2 = history["val_r2"]
     plot_r2_scores(
-        train_r2_scores=[train_r2.get("CL"), train_r2.get("CD"), train_r2.get("CM0")],
-        val_r2_scores=[val_r2.get("CL"), val_r2.get("CD"), val_r2.get("CM0")],
+        train_r2_scores=[history["train_r2"]["CL"], history["train_r2"]["CD"], history["train_r2"]["CM0"]],
+        val_r2_scores=[history["val_r2"]["CL"], history["val_r2"]["CD"], history["val_r2"]["CM0"]],
         target_names=["CL", "CD", "CM0"],
         save_path=os.path.join(PLOT_PATH, "R2_history.png")
     )

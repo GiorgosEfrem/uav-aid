@@ -47,6 +47,14 @@ def plot_losses(train_losses=None,
             name = r"$C_D$"
         elif name == "CM0" or name == "Cm_0":
             name = r"$C_{M_0}$"
+        elif name == "cp":
+            name = r"$C_{p}$"
+        elif name == "cf_x":
+            name = r"$C_{f, x}$"
+        elif name == "cf_y":
+            name = r"$C_{f, y}$"
+        elif name == "cf_z":
+            name = r"$C_{f, z}$"
             
         if train_losses:
             ax[0].plot(epochs, train_losses[i], 
@@ -116,6 +124,14 @@ def plot_r2_scores(train_r2_scores=None,
             name = r"$C_D$"
         elif name == "CM0" or name == "Cm_0":
             name = r"$C_{M_0}$"
+        elif name == "cp":
+            name = r"$C_{p}$"
+        elif name == "cf_x":
+            name = r"$C_{f, x}$"
+        elif name == "cf_y":
+            name = r"$C_{f, y}$"
+        elif name == "cf_z":
+            name = r"$C_{f, z}$"
         
         ax.plot(x_epochs, train_r2_scores[i], 
                 label=f'Train {name}', 
