@@ -62,13 +62,6 @@ if os.path.exists(POLAR_PATH) == False:
     os.mkdir(POLAR_PATH)
 
 
-sigma_choices = {
-    "smooth": [0.5],
-    "stall_light": [0.5, 1.5],
-    "stall_heavy": [0.2, 1.0, 3.0], 
-    "multi": [0.1, 0.5, 2.0]
-}
-
 
 
 ########################################### DATA LOADING ###########################################
@@ -162,7 +155,8 @@ for col in ['cp', 'cf_x', 'cf_y', 'cf_z']:
     y_val_node[col]   = np.clip(y_val_node[col], -limit, limit)
     y_test_node[col]  = np.clip(y_test_node[col], -limit, limit)
     
-    print(f"  Clipped {col} to +/- {limit:.4f}")
+    print(f"Clipped {col} to +/- {limit:.4f}")
+print("Done", flush=True)
 
 
 
@@ -288,12 +282,16 @@ print("Done", flush=True)
 
 ################################## INITIALIZE THE MODEL ##################################
 print("\n7. Initializing the model, optimizer and scheduler...", flush=True)
+gauss_fourier_encoding_flag = True if hyperparams["gaussian_fourier_encoding"] == "true" else False
+
 model = WingINR(
     node_feature_dim=len(node_features), node_target_dim=len(node_targets),
     inr_hidden_dims=[hyperparams[f"inr_hidden_dim_{i}"] for i in range(hyperparams["inr_num_hidden_layers"])],
-    use_fourier=True,
-    num_fourier_features=hyperparams["num_fourier_feat"],
-    sigmas=sigma_choices[hyperparams["sigma_profile"]],
+    
+    use_fourier=gauss_fourier_encoding_flag,
+    num_fourier_features=hyperparams["num_fourier_feat"] if gauss_fourier_encoding_flag else None,
+    sigmas=[hyperparams[f"sigma_{i}"] for i in range(hyperparams["num_scales"])] if gauss_fourier_encoding_flag else None,
+    
     hype_feature_dim=len(global_features),
     hype_hidden_dims=[hyperparams[f"hype_hidden_dim_{i}"] for i in range(hyperparams["hype_num_hidden_layers"])],
     hype_dropout=hyperparams["hype_dropout"],

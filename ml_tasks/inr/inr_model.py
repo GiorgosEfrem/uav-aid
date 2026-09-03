@@ -45,8 +45,8 @@ class WingINR(nn.Module):
                  inr_hidden_dims: list,
                  
                  use_fourier: bool,
-                 num_fourier_features: int,
-                 sigmas: list,
+                 num_fourier_features: int | None,
+                 sigmas: list | None,
                  
                  hype_feature_dim: int,
                  hype_hidden_dims: list,
