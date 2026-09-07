@@ -1,6 +1,5 @@
 import os
 import sys
-import subprocess
 import gc
 from pathlib import Path
 
@@ -9,32 +8,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-
 from fluent_post import post_processor
 from scripts.xml_summary import read_xml_file
-
-
-def sweep_zombies():
-    """Kills any hidden Ansys processes that might be holding a license hostage."""
-    if os.name == 'nt':
-        subprocess.run(["taskkill", "/F", "/IM", "fluent.exe"], capture_output=True)
-        subprocess.run(["taskkill", "/F", "/IM", "cx*.exe"], capture_output=True)
-        subprocess.run(["taskkill", "/F", "/IM", "fl_mpi*.exe"], capture_output=True)
-        subprocess.run(["taskkill", "/F", "/IM", "mpiexec.exe"], capture_output=True)
-        subprocess.run(["taskkill", "/F", "/IM", "smpd.exe"], capture_output=True)
-
-
-def get_id_path_pairs_from(dataset_dir):
-    
-    id_path_pairs = []
-    for entry in os.listdir(dataset_dir):
-        if entry.startswith("wing_"):
-            ID = entry.split("_")[1]
-            id_path_pairs.append((ID, os.path.join(dataset_dir, entry)))
-    
-    return id_path_pairs
-
-
+from scripts.utils import sweep_zombies, get_id_path_pairs_from
 
 
 DATASET_DIRECTORY = Path("INSERT PATH TO public_100_wings")
