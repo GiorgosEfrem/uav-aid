@@ -6,7 +6,7 @@ import pandas as pd
 
 
 
-############################################ READ XML FILES AND RETURN CONTENTS ##########################################
+############################################ READ XML FILE AND RETURN CONTENTS ##########################################
 def read_xml_file(xml_file_path: str, 
                   output_format: str='dict'):
     

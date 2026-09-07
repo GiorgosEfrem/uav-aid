@@ -102,10 +102,12 @@ def filter_coefficient_outliers(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[~(hard_outlier | iqr_outlier)].copy()
 
 
+
+
+
 # =============================================================================
 # MAIN
 # =============================================================================
-
 if __name__ == "__main__":
 
     INPUT_CSV = Path("./data/processed_dataset.csv")   # This is not publicly available
