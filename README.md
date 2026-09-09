@@ -2,6 +2,7 @@
 
 **UAV-AID** is a three-dimensional steady-RANS aerodynamic dataset for fixed-wing UAV lifting surfaces, spanning broad variations in planform geometry, airfoil shape, scale, Reynolds number, and angle of attack. This repository provides the public UAV-AID datasets together with the code required to reproduce their selection, audit, aerodynamic characterization, and machine-learning benchmark workflows.
 
+<img src="figures_tables/UAV-AID.png" alt="UAV-AID" height=350>
 
 ## Dataset at a glance
 
@@ -23,7 +24,7 @@
 
 The UAV-AID production and curation workflow is summarized below.
 
-![UAV-AID dataset hierarchy and curation workflow](<figures_tables/data_audit_flowchart.png>)
+<img src="figures_tables/data_audit_flowchart.png" alt="UAV-AID dataset hierarchy and curation workflow" height=400>
 
 *Figure 1. Hierarchical relationship between the registered design-space population, the processed CFD population, the wings with aerodynamic results, and the successive filtering stages used to define the final curated aerodynamic subset.*
 
@@ -52,7 +53,9 @@ The two public datasets should therefore be interpreted as **nested subsets of t
 
 Each lifting surface is represented by **two trapezoidal planform sections** defined across three spanwise stations: centerline, kink, and tip.
 
-![Parametric wing planform representation](<figures_tables/INDIANA_design_space.png>)
+
+
+<img src="figures_tables/INDIANA_design_space.png" alt="Parametric wing planform representation" height=400>
 
 *Figure 2. Parametric wing planform representation*
 
