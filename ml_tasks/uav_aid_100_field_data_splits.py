@@ -177,7 +177,7 @@ if __name__ == "__main__":
     print("\tMapping MAC and q...", flush=True)
     mac_map = aero_100_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['MAC'].to_dict()
     q_map = aero_100_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['q'].to_dict()
-
+    
     # Create temporary 32-bit Series for calculations
     mac_series = graph_fields_merged['Wing_ID'].map(mac_map).astype(np.float32)
     q_series = graph_fields_merged['Wing_ID'].map(q_map).astype(np.float32)

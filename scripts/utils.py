@@ -20,4 +20,7 @@ def get_id_path_pairs_from(dataset_dir):
             ID = entry.split("_")[1]
             id_path_pairs.append((ID, os.path.join(dataset_dir, entry)))
     
+    # Sort the list of tuples by ascending ID
+    id_path_pairs.sort(key=lambda x: int(x[0]))
+    
     return id_path_pairs

@@ -82,9 +82,11 @@ print("Done", flush=True)
 ########################################### FEATURE - TARGET SPLIT ###########################################
 #### Split into features and targets ####
 print("\n2. Spiting sets into features and targets...", flush=True)
-node_features = ['x_hat', 'y_hat', 'z_hat', 
-                    'nx', 'ny', 'nz', 
-                    'area_hat', 'Un', 'alpha_eff']
+node_features = [
+    'x_hat', 'y_hat', 'z_hat', 
+    'nx', 'ny', 'nz', 
+    'area_hat', 'Un', 'alpha_eff'
+]
 
 node_targets = ['cp', 'cf_x', 'cf_y', 'cf_z']
 
