@@ -1,6 +1,6 @@
-# UAV-AID: UAV Aerodynamic Information Dataset
+# UAV-AID: Unmanned Aerial Vehicle - Aerodynamic Information Dataset
 
-**UAV-AID (UAV Aerodynamic Information Dataset)** is a three-dimensional steady-RANS aerodynamic dataset for fixed-wing UAV lifting surfaces, spanning broad variations in planform geometry, airfoil shape, scale, Reynolds number, and angle of attack. This repository provides the public UAV-AID datasets together with the code required to reproduce their selection, audit, aerodynamic characterization, and machine-learning benchmark workflows.
+**UAV-AID** is a three-dimensional steady-RANS aerodynamic dataset for fixed-wing UAV lifting surfaces, spanning broad variations in planform geometry, airfoil shape, scale, Reynolds number, and angle of attack. This repository provides the public UAV-AID datasets together with the code required to reproduce their selection, audit, aerodynamic characterization, and machine-learning benchmark workflows.
 
 
 ## Dataset at a glance
@@ -23,7 +23,7 @@
 
 The UAV-AID production and curation workflow is summarized below.
 
-![UAV-AID dataset hierarchy and curation workflow](<figures_tables/data audit flowchart.drawio.png>)
+![UAV-AID dataset hierarchy and curation workflow](<figures_tables/data_audit_flowchart.png>)
 
 *Figure 1. Hierarchical relationship between the registered design-space population, the processed CFD population, the wings with aerodynamic results, and the successive filtering stages used to define the final curated aerodynamic subset.*
 
