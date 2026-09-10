@@ -34,7 +34,7 @@ DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
 print(f"\nUsing device: {DEVICE}", flush=True)
 
 NUM_WORKERS = 4 if torch.cuda.is_available() else 0
-EPOCHS = 120
+EPOCHS = 100
 
 MODEL_FOLDER_PATH = Path("ml_tasks/mlp/model_files/optimization")    
 if MODEL_FOLDER_PATH is not None:
@@ -76,18 +76,6 @@ X_val, y_val = val_df[features], val_df[targets]
 print("Done", flush=True)
 
 
-print("\nSaving feature and target list names in pkl files...", flush=True)
-features_path = os.path.join(MODEL_FOLDER_PATH, 'features.pkl')
-with open(features_path, 'wb') as file:
-    pickle.dump(features, file)
-    
-targets_path = os.path.join(MODEL_FOLDER_PATH, 'targets.pkl')
-with open(targets_path, 'wb') as file:
-    pickle.dump(targets, file)
-print("Done", flush=True)
-
-
-
 ########################################### FEATURE - TARGET SCALING ###########################################
 print("\n3. Scaling features and targets...", flush=True)
 feature_scaler = StandardScaler()
@@ -98,22 +86,6 @@ target_scaler  = StandardScaler()
 y_train_scaled = target_scaler.fit_transform(y_train)
 y_val_scaled   = target_scaler.transform(y_val)
 print("Done", flush=True)
-
-
-print("\nSaving scalers for latter use...", flush=True)
-feature_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'feature_scaler.pth')
-torch.save(feature_scaler, feature_scaler_path)
-
-target_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'target_scaler.pth')
-torch.save(target_scaler, target_scaler_path)
-
-x_mean = torch.tensor(feature_scaler.mean_, dtype=torch.float32, device=DEVICE)
-x_std = torch.tensor(feature_scaler.scale_, dtype=torch.float32, device=DEVICE)
-
-y_mean = torch.tensor(target_scaler.mean_, dtype=torch.float32, device=DEVICE)
-y_std = torch.tensor(target_scaler.scale_, dtype=torch.float32, device=DEVICE)
-print("Done", flush=True)
-
 
 
 ########################################### BUILD TENSORS ###########################################
@@ -137,29 +109,32 @@ print("Done", flush=True)
 
 ################################## OPTUNA OBJECTIVE ##################################
 def objective(trial, 
-                features=features, targets=targets, 
-                train_dataset=train_dataset, val_dataset=val_dataset):
+              features=features, targets=targets, 
+              train_dataset=train_dataset, val_dataset=val_dataset):
     
     
     #### OPTIMIZATION CONSTANTS ####
     LAMBDA_COEFFS = torch.tensor([1.0, 1.0, 1.0], device=DEVICE, dtype=torch.float32)
     
     #### OPTIMIZATION PARAMETERS ####
-    num_hidden_dims = trial.suggest_int("num_hidden_dims", 2, 3)
-    hidden_dims = [trial.suggest_int(f"hidden_dim_{i}", 64, 400) for i in range(num_hidden_dims)]
+    num_hidden_dims = trial.suggest_int("num_hidden_dims", 2, 4)
+    hidden_dims = [trial.suggest_int(f"hidden_dim_{i}", 16, 256) for i in range(num_hidden_dims)]
     dropout = trial.suggest_float("dropout", 0.0, 0.3)
     
-    # Adam stuff
-    batch_size = trial.suggest_categorical("batch_size", [50, 100, 150])
-    learning_rate = trial.suggest_float("learning_rate", 5e-4, 8e-3, log=True)
-    weight_decay = trial.suggest_float("weight_decay", 1e-5, 3e-3, log=True)
+    # Adam parameters
+    batch_size = trial.suggest_categorical("batch_size", [16, 32, 64, 128])
+    learning_rate = trial.suggest_float("learning_rate", 1e-4, 1e-2, log=True)
+    weight_decay = trial.suggest_float("weight_decay", 1e-5, 1e-2, log=True)
+    
+    # Scheduler parameters
+    scheduler_factor = trial.suggest_float("scheduler_factor", 0.1, 0.8)
     
     
     ########################################### BUILD DATALOADERS ###########################################
     print("\n6. Creating cloud dataloaders...", flush=True)
     train_loader = DataLoader(train_dataset, 
-                                batch_size=batch_size,
-                                shuffle=True)
+                              batch_size=batch_size,
+                              shuffle=True)
     val_loader = DataLoader(val_dataset,
                             batch_size=batch_size,
                             shuffle=False)
@@ -183,7 +158,7 @@ def objective(trial,
     )
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer, 
-        factor=0.5, 
+        factor=scheduler_factor,
         patience=5
     )
     print("Done", flush=True)
@@ -191,7 +166,7 @@ def objective(trial,
     
     ################################## TRAIN THE MODEL ##################################
     train_time_start = time.time()
-    print("\nTraining the model....", flush=True)
+    print("\n8. Training the model....", flush=True)
     
     best_metrics = {
         "epoch": None,
@@ -227,8 +202,8 @@ def objective(trial,
             model.train()
             
             (train_epoch_loss,
-                train_epoch_per_target_loss,
-                train_epoch_r2) = train_mlp(
+            train_epoch_per_target_loss,
+            train_epoch_r2) = train_mlp(
                 model=model,
                 dataloader=train_loader,
                 optimizer=optimizer,
@@ -243,8 +218,8 @@ def objective(trial,
         model.eval()
         
         (val_epoch_loss,
-            val_epoch_per_target_loss,
-            val_epoch_r2) = train_mlp(
+        val_epoch_per_target_loss,
+        val_epoch_r2) = train_mlp(
             model=model,
             dataloader=val_loader,
             optimizer=optimizer,
