@@ -44,7 +44,6 @@ def train_inr(model,
         # Forward pass
         pred = model(x_nodal, x_global, batch_index)
         
-        # node data losses
         (total_loss_batch, 
          per_target_loss_batch) = MSE_node_loss(
              y_pred=pred, 

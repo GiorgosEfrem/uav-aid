@@ -134,7 +134,7 @@ print("Done", flush=True)
 
 
 
-########################################### Clip extreme Cf outliers###########################################
+########################################### Clip extreme Cf outliers ###########################################
 print("\n4. Clipping extreme CFD outliers in nodal targets...")
 print("Train Max Cp:", np.abs(y_train_node['cp']).max())
 print("Val Max Cp:", np.abs(y_val_node['cp']).max())
@@ -283,7 +283,7 @@ print("Done", flush=True)
 
 
 ################################## INITIALIZE THE MODEL ##################################
-print("\n7. Initializing the model, optimizer and scheduler...", flush=True)
+print("\n10. Initializing the model, optimizer and scheduler...", flush=True)
 gauss_fourier_encoding_flag = True if hyperparams["gaussian_fourier_encoding"] == "true" else False
 
 model = WingINR(
@@ -317,8 +317,8 @@ print("Done", flush=True)
 
 ################################## TRAIN THE MODEL ##################################
 train_time_start = time.time()
-print("\nTraining the model....", flush=True)
-    
+print("\n11.Training the model....", flush=True)
+
 history = {
     "train_total_loss": [],
     "val_total_loss": [],
@@ -328,13 +328,12 @@ history = {
     
     "val_loss":   {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []},
     "val_r2":    {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []}
-    }
+}
 
 
 best_val_loss = float('inf')
 best_model_state = None
 
-# torch.autograd.set_detect_anomaly(True)
 for epoch in range(1, EPOCHS + 1):
     
     epoch_start_time = time.time()
@@ -356,10 +355,10 @@ for epoch in range(1, EPOCHS + 1):
             scheduler=None,
             device= DEVICE,
             is_training_enabled=True,
-            lambdas_nodal=torch.tensor([hyperparams["lambda_cp"],
-                                        hyperparams["lambda_cfx"],
-                                        hyperparams["lambda_cfy"],
-                                        hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+            lambdas=torch.tensor([hyperparams["lambda_cp"],
+                                  hyperparams["lambda_cfx"],
+                                  hyperparams["lambda_cfy"],
+                                  hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
             collect_metrics=True,
             r2_acc=train_r2_acc
         )
@@ -376,10 +375,10 @@ for epoch in range(1, EPOCHS + 1):
         scheduler=scheduler,
         device= DEVICE,
         is_training_enabled=False,
-        lambdas_nodal=torch.tensor([hyperparams["lambda_cp"],
-                                    hyperparams["lambda_cfx"],
-                                    hyperparams["lambda_cfy"],
-                                    hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+        lambdas=torch.tensor([hyperparams["lambda_cp"],
+                              hyperparams["lambda_cfx"],
+                              hyperparams["lambda_cfy"],
+                              hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
         collect_metrics=True,
         r2_acc=val_r2_acc
     )
@@ -492,13 +491,12 @@ print("Saved history to:", hist_path)
 
 ################################## PLOTS ##################################
 
-
-################################## LOSSES ##################################
+# LOSSES
 plot_losses(
     train_target_losses=[history["train_loss"]["cp"], 
-                            history["train_loss"]["cf_x"], 
-                            history["train_loss"]["cf_y"], 
-                            history["train_loss"]["cf_z"]],
+                         history["train_loss"]["cf_x"], 
+                         history["train_loss"]["cf_y"], 
+                         history["train_loss"]["cf_z"]],
     val_target_losses=[history["val_loss"]["cp"], 
                         history["val_loss"]["cf_x"], 
                         history["val_loss"]["cf_y"], 
@@ -508,8 +506,7 @@ plot_losses(
 )
 
 
-
-################################## R2 ##################################
+# R2
 plot_r2_scores(
     train_r2_scores=[history["train_r2"]["cp"], history["train_r2"]["cf_x"], history["train_r2"]["cf_y"], history["train_r2"]["cf_z"]],
     val_r2_scores=[history["val_r2"]["cp"], history["val_r2"]["cf_x"], history["val_r2"]["cf_y"], history["val_r2"]["cf_z"]],
@@ -517,8 +514,8 @@ plot_r2_scores(
     save_path=os.path.join(PLOT_PATH, "nodal_target_R2.png")
 )
 
-################################## PREDICTIONS VS TRUTH ##################################
 
+# PREDICTIONS VS TRUTH
 plot_nodal_pred_vs_truth_inr(
     model=model,
     data_loader=train_loader,
