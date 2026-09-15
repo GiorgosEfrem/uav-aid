@@ -99,13 +99,6 @@ def plot_nodal_pred_vs_truth_inr(
 
 
 
-
-
-
-
-
-
-
 def plot_global_pred_vs_truth_inr(
     model,
     data_loader,
@@ -123,15 +116,15 @@ def plot_global_pred_vs_truth_inr(
     with torch.no_grad():
         device = next(model.parameters()).device
         for batch_data in data_loader:
-            x_nodal = batch_data.x.to(device)
-            x_global = batch_data.u.to(device)
+            x = batch_data.x.to(device)
+            u = batch_data.u.to(device)
             y_global = batch_data.y_global.to(device)
             batch_idx  = batch_data.batch.to(device)
             
             # Forward pass
             _, global_pred_unsc = infer_inr_model(
                 model,
-                x_nodal, x_global, batch_idx,
+                x, u, batch_idx,
                 node_feature_scaler,
                 node_target_scaler,
                 global_feature_scaler
