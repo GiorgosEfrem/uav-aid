@@ -1,7 +1,6 @@
 import numpy as np
 import torch
 import pickle as pkl
-import json
 import pandas as pd
 from mlp_model import WingMLP
 
@@ -32,12 +31,6 @@ def load_feature_target_lists(features_file_path,
         targets = pkl.load(f)
     return features, targets
 
-
-
-def load_hyperparameters(hp_file_path):
-    with open(hp_file_path) as f:
-        best_hp = json.load(f)
-    return best_hp        
 
 
 

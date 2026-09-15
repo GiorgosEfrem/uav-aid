@@ -1,5 +1,6 @@
 import torch
 import numpy as np
+import json
 import random
 import pickle as pkl
 from torch_scatter import scatter_add
@@ -19,6 +20,11 @@ def to_float(x):
     return float(x.detach().cpu().item() if torch.is_tensor(x) else x)
 
 
+
+def load_hyperparameters(hp_file_path):
+    with open(hp_file_path) as f:
+        best_hp = json.load(f)
+    return best_hp
 
 
 ####################################################################
