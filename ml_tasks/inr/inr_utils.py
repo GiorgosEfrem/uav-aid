@@ -11,7 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from common_utils import encode_aoa_scaled
+from common_utils import encode_aoa_scaled, integrate_fields
 
 
 
@@ -47,70 +47,6 @@ def load_inr_model(
     model.eval()
     
     return model
-
-
-
-def integrate_fields(x_nodal, x_node_mean, x_node_std,
-                     y_nodal, y_node_mean, y_node_std,
-                     x_global, x_global_mean, x_global_std,
-                     batch_index):
-    
-    x_nodal_unsc = (x_nodal * x_node_std) + x_node_mean
-    y_nodal_unsc = (y_nodal * y_node_std) + y_node_mean
-    x_global_unsc = (x_global * x_global_std) + x_global_mean
-    
-    
-    coords_hat = x_nodal_unsc[:, 0:3]
-    normals = x_nodal_unsc[:, 3:6]
-    local_area_hat = x_nodal_unsc[:, 6:7]
-    
-    # check if indices are valid
-    max_idx = batch_index.max().item()
-    num_graphs = x_global.shape[0]
-    if max_idx >= num_graphs:
-        raise IndexError(f"batch_index max index ({max_idx}) exceeds x_global size ({num_graphs})")
-    
-    c_ref_graph = x_global_unsc[:, 11:12]
-    s_ref_graph = x_global_unsc[:, 13:14]
-    aoa_deg_graph = x_global_unsc[:, 14:15]
-    
-    c_ref_node = c_ref_graph[batch_index]
-    s_ref_node = s_ref_graph[batch_index]
-    
-    
-    local_area = local_area_hat * c_ref_node**2
-    
-    cp  = y_nodal_unsc[:, 0:1]     # [N, 1]
-    cf_vec = y_nodal_unsc[:, 1:4]  # [N, 3] (cfx, cfy, cfz)
-    
-    # 3. Compute Body Frame Force Coefficients (dCF = Force / (q * Sref))
-    # Pressure acts against the normal
-    dCF_body = (-cp * normals + cf_vec) * (local_area / s_ref_node)
-    
-    # Sum forces per graph
-    num_graphs = x_global_unsc.shape[0]
-    CF_total = torch.zeros(num_graphs, 3, device=x_nodal.device, dtype=x_nodal.dtype)
-    CF_total.index_add_(0, batch_index, dCF_body)
-    
-    # Differential moment coefficient contribution
-    dcm = torch.cross(coords_hat, dCF_body, dim=1)  # [N, 3]
-    
-    CMy = torch.zeros(num_graphs, device=x_nodal.device, dtype=x_nodal.dtype)
-    CMy.index_add_(0, batch_index, dcm[:, 1])
-    
-    # AoA per graph for body->wind transformation
-    alpha = torch.deg2rad(aoa_deg_graph.squeeze(1))   # [B]
-    cos_a = torch.cos(alpha)
-    sin_a = torch.sin(alpha)
-    
-    CD = CF_total[:, 0] * cos_a + CF_total[:, 2] * sin_a
-    CL = -CF_total[:, 0] * sin_a + CF_total[:, 2] * cos_a
-    
-    return torch.cat([CL.unsqueeze(1), 
-                      CD.unsqueeze(1),
-                      CMy.unsqueeze(1)], dim=1)
-    
-
 
 
 def infer_inr_model(model, x_nodal, x_global, batch_idx, 
