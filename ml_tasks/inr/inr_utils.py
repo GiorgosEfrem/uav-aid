@@ -11,7 +11,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from common_utils import encode_aoa_scaled, integrate_fields
+from ml_tasks.common_utils import encode_aoa_scaled, integrate_fields
 
 
 
@@ -49,6 +49,9 @@ def load_inr_model(
     return model
 
 
+####################################################################
+# --------------------------- INFER MODEL ------------------------ #
+####################################################################
 def infer_inr_model(model, x_nodal, x_global, batch_idx, 
                     node_feature_scaler, node_target_scaler,
                     global_feature_scaler):
@@ -76,7 +79,9 @@ def infer_inr_model(model, x_nodal, x_global, batch_idx,
 
 
 
-
+####################################################################
+# --------------------------- GET CL_max ------------------------- #
+####################################################################
 def get_CLmax_inr(
     model,
     dataset,
