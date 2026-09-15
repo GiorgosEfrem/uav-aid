@@ -7,12 +7,10 @@ from torch_scatter import scatter_add
 
 
 
-
 def set_seed(seed: int = 42):
     torch.manual_seed(seed)
     np.random.seed(seed)
     random.seed(seed)
-
 
 
 
@@ -25,6 +23,7 @@ def load_hyperparameters(hp_file_path):
     with open(hp_file_path) as f:
         best_hp = json.load(f)
     return best_hp
+
 
 
 ####################################################################
@@ -209,7 +208,7 @@ def encode_aoa_scaled(
     aoa_rad = torch.deg2rad(aoa_deg).to(xg_base_scaled.device)
 
     xg = xg_base_scaled.clone()
-
+    
     # unscaled encodings (per graph)
     AoA_u     = aoa_deg
     AoA2_u    = aoa_deg ** 2
@@ -225,8 +224,8 @@ def encode_aoa_scaled(
     xg[:, idx_cosAoA]     = (cosAoA_u  - g_mean[idx_cosAoA])     / g_std[idx_cosAoA]
     xg[:, idx_sinAoA2]    = (sinAoA2_u - g_mean[idx_sinAoA2])    / g_std[idx_sinAoA2]
     xg[:, idx_cosAoA2]    = (cosAoA2_u - g_mean[idx_cosAoA2])    / g_std[idx_cosAoA2]
-
-    # --------- Nodal features (Un, alpha_eff) ----------    
+    
+    # --------- Nodal features (Un, alpha_eff) ----------
     idx_alpha_eff = aoa_nodal_feature_indices["alpha_eff"]
     idx_Un        = aoa_nodal_feature_indices["Un"]
     

@@ -42,11 +42,11 @@ print(f"\nUsing device: {DEVICE}", flush=True)
 NUM_WORKERS = 4 if torch.cuda.is_available() else 0
 EPOCHS = 100
 
-MODEL_FOLDER_PATH = Path("ml_tasks/gcn/model_files")
+MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/gcn/model_files")
 if os.path.exists(MODEL_FOLDER_PATH) == False:
     os.mkdir(MODEL_FOLDER_PATH)
 
-DATASETS_PATH = MODEL_FOLDER_PATH / "data_splits"
+DATASETS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits/")
 
 HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "gcn_hyperparameters.json"
 with open(HYPERPARAMETERS_FILE, "r") as f:
@@ -65,14 +65,14 @@ if os.path.exists(POLAR_PATH) == False:
 
 ########################################### DATA LOADING ###########################################
 print("\n1. Loading datasets...", flush=True)
-train_aero_df = pd.read_csv(os.path.join(DATASETS_PATH, "aero_train_data_70.csv"))
-train_field_df = pd.read_csv(os.path.join(DATASETS_PATH, "graph_fields_train_data_70.csv"))
+train_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_train_data_70.parquet"))
+train_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_train_data_70.parquet"))
 
-val_aero_df = pd.read_csv(os.path.join(DATASETS_PATH, "aero_val_data_20.csv"))
-val_field_df = pd.read_csv(os.path.join(DATASETS_PATH, "graph_fields_val_data_20.csv"))
+val_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_val_data_20.parquet"))
+val_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_val_data_20.parquet"))
 
-test_aero_df = pd.read_csv(os.path.join(DATASETS_PATH, "aero_test_data_10.csv"))
-test_field_df = pd.read_csv(os.path.join(DATASETS_PATH, "graph_fields_test_data_10.csv"))
+test_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_test_data_10.parquet"))
+test_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_test_data_10.parquet"))
 print("Done", flush=True)
 
 

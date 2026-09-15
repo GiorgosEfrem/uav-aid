@@ -44,8 +44,11 @@ def save_to_csv_in_batches(df, ids, filename, batch_size=50):
 
 if __name__ == "__main__":
     
+    COMPILED_DATA_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/")
+    AERO_DATASET_PATH = Path("/home/e/egiorgosm/uav-aid/data/")
     
-    SPLITS_PATH = Path("ml_tasks/inr/model_files/data_splits")
+    
+    SPLITS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits")
     if not SPLITS_PATH.exists():
         SPLITS_PATH.mkdir(parents=True, exist_ok=True)
 
@@ -53,16 +56,15 @@ if __name__ == "__main__":
     TRAIN_PERCENTAGE = 0.7
     VAL_PERCENTAGE = 0.2
     TEST_PERCENTAGE = 0.1
-
     
     
     #### Load wing geometry database with high level aero characteristics ####
     print("\n1. Loading already filtered UAV-AID aero database...", flush=True)
-    uav_aid_ids = pd.read_csv("data/public_100_ids.csv")
-    uav_aid_1000 = pd.read_csv("data/uav_aid_1000_wing_polars.csv")
+    uav_aid_100_ids = pd.read_csv(AERO_DATASET_PATH / "public_100_ids.csv")
+    uav_aid_1000 = pd.read_csv(AERO_DATASET_PATH / "uav_aid_1000_wing_polars.csv")
     
     # Filter the 100 available IDs from the full dataset
-    aero_100_df = uav_aid_1000[uav_aid_1000['Wing_ID'].isin(uav_aid_ids['Wing_ID'])]
+    aero_100_df = uav_aid_1000[uav_aid_1000['Wing_ID'].isin(uav_aid_100_ids['Wing_ID'])]
     aero_100_df = downcast_dtypes(aero_100_df)
     gc.collect()
     
@@ -71,11 +73,10 @@ if __name__ == "__main__":
     print(f'\tNumber of rows:{len(aero_100_df)}', flush=True)
     print(f"\tNumber of Unique Wing_IDs: {len(aero_100_df['Wing_ID'].unique())}", flush=True)
     print("Done", flush=True)
-
-
+    
     #### Load the graph data ####
-    print('\n2. Loading graph info from CSV file...', flush=True)
-    graph_data_df = pd.read_csv('data/compiled_graph_info.csv')
+    print('\n2. Loading graph info from Parquet file...', flush=True)
+    graph_data_df = pd.read_parquet(COMPILED_DATA_PATH / 'compiled_100_graphs.parquet')
     graph_data_df = downcast_dtypes(graph_data_df)
     gc.collect()
     
@@ -87,8 +88,8 @@ if __name__ == "__main__":
     
 
     #### Load the field data ####
-    print('\n3. Loading field-data from CSV files...', flush=True)
-    field_data_df = pd.read_csv('data/compiled_field_data.csv')
+    print('\n3. Loading field-data from Parquet files...', flush=True)
+    field_data_df = pd.read_parquet(COMPILED_DATA_PATH / 'compiled_100_field_data.parquet')
     field_data_df.columns = ['Wing_ID', 'AoA', 'Node_ID', 'p', 'twx', 'twy', 'twz']
     field_data_df = downcast_dtypes(field_data_df)
     gc.collect()
@@ -104,24 +105,33 @@ if __name__ == "__main__":
     # So we need to make sure that the [Wing_ID, AoA] pairs are consistent between the aero and field-data datasets
     print("\n4. Getting the intersection between the IDs from the UAV-AID dataframe and the field data DataFrame...", flush=True)
     # Get unique (Wing_ID, AoA) pairs from each dataset
-    pairs_aero = set(aero_100_df[['Wing_ID', 'AoA']].apply(tuple, axis=1))
-    print(f"\tFound {len(pairs_aero)} (Wing_ID, AoA) pairs present in the UAV-AID Aero dataset.", flush=True)
+    unique_aero = aero_100_df[['Wing_ID', 'AoA']].drop_duplicates()
+    print(f"\tFound {len(unique_aero)} (Wing_ID, AoA) pairs present in the UAV-AID Aero dataset.", flush=True)
 
-    pairs_field_data = set(field_data_df[['Wing_ID', 'AoA']].apply(tuple, axis=1))
-    print(f"\tFound {len(pairs_field_data)} (Wing_ID, AoA) pairs present in the field-data DataFrame.", flush=True)
+    unique_field = field_data_df[['Wing_ID', 'AoA']].drop_duplicates()
+    print(f"\tFound {len(unique_field)} (Wing_ID, AoA) pairs present in the field-data DataFrame.", flush=True)
     
-    valid_pairs = pairs_field_data & pairs_aero
-    print(f"\tFound {len(valid_pairs)} valid (Wing_ID, AoA) pairs present in both datasets.", flush=True)
+    # Find the intersection using an inner merge
+    valid_pairs_df = unique_field.merge(unique_aero, on=['Wing_ID', 'AoA'], how='inner')
+    print(f"\tFound {len(valid_pairs_df)} valid (Wing_ID, AoA) pairs present in both datasets.", flush=True)
     
     print("\n\tConsistent [Wing_ID, AoA] pairs between the UAV-AID Aero DataFrame and the field-data DataFrame...", flush=True)
-    valid_pairs_df = pd.DataFrame(valid_pairs, columns=['Wing_ID', 'AoA'])
-    field_data_df = field_data_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'])
-    aero_100_df = aero_100_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'])
     
+    # Cleanup temporary dataframes
+    del unique_aero, unique_field
+    gc.collect()
+    
+    # Filter the original dataframes using the validated pairs
+    field_data_df = field_data_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'], how='inner')
+    aero_100_df = aero_100_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'], how='inner')
+
+    # Cleanup temporary dataframes
+    del valid_pairs_df
+    gc.collect()
     
     # Check if the unique Wing_IDs in the filtered  DataFrames match the length of the 100 ID set
-    assert len(field_data_df['Wing_ID'].unique()) == 100, "Field-Data DataFrame does not contain the expected number of unique Wing_IDs!"
-    assert len(aero_100_df['Wing_ID'].unique()) == 100, "Aero DataFrame does not contain the expected number of unique Wing_IDs!"
+    assert len(field_data_df['Wing_ID'].unique()) == 100, f"Field-Data DataFrame does not contain the expected number of unique Wing_IDs! ({len(field_data_df['Wing_ID'].unique())})"
+    assert len(aero_100_df['Wing_ID'].unique()) == 100, f"Aero DataFrame does not contain the expected number of unique Wing_IDs!` ({len(aero_100_df['Wing_ID'].unique())})"
     print("Done", flush=True)
     
     
@@ -169,12 +179,12 @@ if __name__ == "__main__":
     aero_100_df['sin_AoA_squared'] = aero_100_df['sin_AoA']**2
     aero_100_df['cos_AoA_squared'] = aero_100_df['cos_AoA']**2
 
-    aero_100_df['q'] = 0.5 * aero_100_df["Density"] * (aero_100_df['Speed']**2)
-    aero_100_df['ln_Re'] = np.log(aero_100_df['ReynoldsNumber'])
+    aero_100_df['q'] = 0.5 * aero_100_df["Density"] * (aero_100_df['Velocity']**2)
+    aero_100_df['ln_Re'] = np.log(aero_100_df['Re'])
 
 
     # --- 2. Map variables instead of merging (Prevents massive memory duplication) ---
-    print("\tMapping MAC and q...", flush=True)
+    print("\tMapping  and q...", flush=True)
     mac_map = aero_100_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['MAC'].to_dict()
     q_map = aero_100_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['q'].to_dict()
     
@@ -277,30 +287,20 @@ if __name__ == "__main__":
     
     #### Save sets to CSV ####
     print("\n5. Saving sets to CSV...", flush=True)
-    aero_train_df.to_csv(SPLITS_PATH / f"aero_train_data_{int(100*TRAIN_PERCENTAGE)}.csv", index=False)
-    aero_val_df.to_csv(SPLITS_PATH   / f"aero_val_data_{int(100*VAL_PERCENTAGE)}.csv", index=False)
-    aero_test_df.to_csv(SPLITS_PATH  / f"aero_test_data_{int(100*TEST_PERCENTAGE)}.csv", index=False)
+    pd.DataFrame(train_ids, columns=['Wing_ID']).to_csv(SPLITS_PATH / f"train_ids_{int(100*TRAIN_PERCENTAGE)}.csv", index=False)
+    pd.DataFrame(val_ids, columns=['Wing_ID']).to_csv(SPLITS_PATH   / f"val_ids_{int(100*VAL_PERCENTAGE)}.csv", index=False)
+    pd.DataFrame(test_ids, columns=['Wing_ID']).to_csv(SPLITS_PATH  / f"test_ids_{int(100*TEST_PERCENTAGE)}.csv", index=False)
     
-    graph_fields_train_df.to_csv(SPLITS_PATH / f"graph_fields_train_data_{int(100*TRAIN_PERCENTAGE)}.csv", index=False)
-    graph_fields_val_df.to_csv(SPLITS_PATH   / f"graph_fields_val_data_{int(100*VAL_PERCENTAGE)}.csv", index=False)
-    graph_fields_test_df.to_csv(SPLITS_PATH  / f"graph_fields_test_data_{int(100*TEST_PERCENTAGE)}.csv", index=False)
+    
+    aero_train_df.to_parquet(SPLITS_PATH / f"aero_train_data_{int(100*TRAIN_PERCENTAGE)}.parquet", index=False)
+    aero_val_df.to_parquet(SPLITS_PATH   / f"aero_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
+    aero_test_df.to_parquet(SPLITS_PATH  / f"aero_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
+    
+    graph_fields_train_df.to_parquet(SPLITS_PATH / f"graph_fields_train_data_{int(100*TRAIN_PERCENTAGE)}.parquet", index=False)
+    graph_fields_val_df.to_parquet(SPLITS_PATH   / f"graph_fields_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
+    graph_fields_test_df.to_parquet(SPLITS_PATH  / f"graph_fields_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
     print("Done", flush=True)
     
-    
-    
-    # print("\nSaving Train sets to CSV...", flush=True)
-    # save_to_csv_in_batches(aero_100_df, train_ids, f'{base}s{WING_ID_SAMPLE_SIZE}/train_aero_data_{WING_ID_SAMPLE_SIZE}.csv')
-    # save_to_csv_in_batches(graph_fields_merged, train_ids, f'{base}s{WING_ID_SAMPLE_SIZE}/train_field_data_{WING_ID_SAMPLE_SIZE}.csv')
-
-    # print("Saving Val sets to CSV...", flush=True)
-    # save_to_csv_in_batches(aero_100_df, val_ids, f'{base}s{WING_ID_SAMPLE_SIZE}/val_aero_data_{WING_ID_SAMPLE_SIZE}.csv')
-    # save_to_csv_in_batches(graph_fields_merged, val_ids, f'{base}s{WING_ID_SAMPLE_SIZE}/val_field_data_{WING_ID_SAMPLE_SIZE}.csv')
-    
-    # print("Saving Test sets to CSV...", flush=True)
-    # save_to_csv_in_batches(aero_100_df, test_ids, f'{base}s{WING_ID_SAMPLE_SIZE}/test_aero_data_{WING_ID_SAMPLE_SIZE}.csv')
-    # save_to_csv_in_batches(graph_fields_merged, test_ids, f'{base}s{WING_ID_SAMPLE_SIZE}/test_field_data_{WING_ID_SAMPLE_SIZE}.csv')
-    
-    # Final cleanup
     del aero_100_df, graph_fields_merged
     gc.collect()
     

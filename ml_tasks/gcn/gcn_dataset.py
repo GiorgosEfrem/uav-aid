@@ -31,7 +31,7 @@ class WingGCNDataSet(InMemoryDataset):
         
         super().__init__(None, transform, pre_transform)
         self.data, self.slices = self._build_data_object()
-        
+    
     
     def _build_data_object(self):
         data_list = []
