@@ -1,151 +1,18 @@
+import sys
 import torch
 import numpy as np
-import pickle as pkl
 from collections import defaultdict
 
 from inr.inr_model import WingINR
 
+from pathlib import Path
 
+# Add repository root to Python path
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
 
+from common_utils import encode_aoa_scaled
 
-####################################################################
-# - ENCODE AoA FEATURES IN BOTH NODAL AND GLOBAL FEATURE VECTORS - #
-####################################################################
-def encode_aoa_scaled(
-    aoa_deg: torch.Tensor,
-    aoa_global_feature_indices: dict,
-    xg_base_scaled: torch.Tensor,
-    g_mean: torch.Tensor, g_std: torch.Tensor,
-    aoa_nodal_feature_indices: dict,
-    xn_base_scaled: torch.Tensor,
-    n_mean: torch.Tensor, n_std: torch.Tensor,
-    batch_index: torch.Tensor = None):
-    
-    """
-    Update AoA-related *global* encodings and AoA-dependent *nodal* features (Un, alpha_eff)
-    in the *scaled* feature spaces.
-
-    Parameters
-    ----------
-    aoa_deg          : [B] tensor of AoA in degrees, one per graph in batch.
-    xg_base_scaled   : [B, Fg] global features (already scaled).
-    idx_*            : integer indices of AoA-related global features and nodal Un/alpha_eff.
-    g_mean, g_std    : [Fg] tensors with global feature scaling statistics.
-    xn_base_scaled   : [N, Fn] nodal features (already scaled) for concatenated graphs.
-    n_mean, n_std    : [Fn] tensors with nodal feature scaling statistics.
-    batch_index      : [N] tensor with graph index per node; if None, assumes a single
-                       graph and broadcasts a single AoA to all nodes.
-
-    Returns
-    -------
-    xg : [B, Fg] updated global features (scaled).
-    xn : [N, Fn] updated nodal features (scaled).
-    """
-    
-    idx_AoA     = aoa_global_feature_indices["AoA"]
-    idx_AoA2    = aoa_global_feature_indices["AoA_squared"]
-    idx_sinAoA  = aoa_global_feature_indices["sin_AoA"]
-    idx_cosAoA  = aoa_global_feature_indices["cos_AoA"]
-    idx_sinAoA2 = aoa_global_feature_indices["sin_AoA_squared"]
-    idx_cosAoA2 = aoa_global_feature_indices["cos_AoA_squared"]
-    
-    # --------- Global features (per-graph AoA) ---------
-    # Ensure 1D vector [B]
-    aoa_deg = aoa_deg.view(-1)
-    aoa_rad = torch.deg2rad(aoa_deg).to(xg_base_scaled.device)
-
-    xg = xg_base_scaled.clone()
-
-    # unscaled encodings (per graph)
-    AoA_u     = aoa_deg
-    AoA2_u    = aoa_deg ** 2
-    sinAoA_u  = torch.sin(aoa_rad)
-    cosAoA_u  = torch.cos(aoa_rad)
-    sinAoA2_u = sinAoA_u ** 2
-    cosAoA2_u = cosAoA_u ** 2
-
-    # write back in scaled space
-    xg[:, idx_AoA]        = (AoA_u     - g_mean[idx_AoA])        / g_std[idx_AoA]
-    xg[:, idx_AoA2]       = (AoA2_u    - g_mean[idx_AoA2])       / g_std[idx_AoA2]
-    xg[:, idx_sinAoA]     = (sinAoA_u  - g_mean[idx_sinAoA])     / g_std[idx_sinAoA]
-    xg[:, idx_cosAoA]     = (cosAoA_u  - g_mean[idx_cosAoA])     / g_std[idx_cosAoA]
-    xg[:, idx_sinAoA2]    = (sinAoA2_u - g_mean[idx_sinAoA2])    / g_std[idx_sinAoA2]
-    xg[:, idx_cosAoA2]    = (cosAoA2_u - g_mean[idx_cosAoA2])    / g_std[idx_cosAoA2]
-
-    # --------- Nodal features (Un, alpha_eff) ----------    
-    idx_alpha_eff = aoa_nodal_feature_indices["alpha_eff"]
-    idx_Un        = aoa_nodal_feature_indices["Un"]
-    
-    xn = xn_base_scaled.clone()
-    if xn.size(dim=1) == 9:
-        # unscale nx, ny, nz from node features
-        idx_nx, idx_ny, idx_nz = 3, 4, 5  # consistent with your node_features order
-        nx = (xn_base_scaled[:, idx_nx] * n_std[idx_nx]) + n_mean[idx_nx]  # [N]
-        ny = (xn_base_scaled[:, idx_ny] * n_std[idx_ny]) + n_mean[idx_ny]  # [N]
-        nz = (xn_base_scaled[:, idx_nz] * n_std[idx_nz]) + n_mean[idx_nz]  # [N]
-        
-        # AoA per node:
-        if batch_index is None:
-            # single graph case (e.g. plotting / AoA sweep per wing)
-            # use the single AoA for all nodes
-            assert aoa_rad.numel() == 1, "batch_index=None assumes a single AoA value."
-            aoa_node_rad = aoa_rad[0].expand(xn.size(0))  # [N]
-        else:
-            # batched case: map per-graph AoA to each node via batch_index
-            # aoa_rad: [B], batch_index: [N] with values in [0, B-1]
-            aoa_node_rad = aoa_rad[batch_index]          # [N]
-        
-        # Freestream direction for each node
-        Ux = torch.cos(aoa_node_rad)                    # [N]
-        Uy = torch.zeros_like(aoa_node_rad)             # [N] (assuming no sideslip)
-        Uz = torch.sin(aoa_node_rad)                    # [N]
-        
-        # normal velocity component
-        Un_u = nx * Ux + ny * Uy + nz * Uz              # [N]
-        
-        # clamp for numerical safety before acos
-        Un_clamped = torch.clamp(Un_u, -1.0 + 1e-7, 1.0 - 1e-7)
-        alpha_eff_u = torch.rad2deg(torch.acos(Un_clamped))  # [N], degrees
-        
-        # write back in scaled space
-        xn[:, idx_Un]        = (Un_u        - n_mean[idx_Un])        / n_std[idx_Un]
-        xn[:, idx_alpha_eff] = (alpha_eff_u - n_mean[idx_alpha_eff]) / n_std[idx_alpha_eff]
-            
-    return xn, xg
-
-
-
-####################################################################
-# ----------------- LOAD FEATURE AND TARGET LISTS ---------------- #
-####################################################################
-def load_inr_feature_target_lists(
-    node_features_file_path,
-    global_features_file_path,
-    node_targets_file_path,
-    global_targets_file_path
-):
-    with open(node_features_file_path, "rb") as f:
-        node_features = pkl.load(f)
-    with open(global_features_file_path, "rb") as f:
-        global_features = pkl.load(f)
-    with open(node_targets_file_path, "rb") as f:
-        node_targets = pkl.load(f)
-    with open(global_targets_file_path, "rb") as f:
-        global_targets = pkl.load(f)  
-    return node_features, node_targets, global_features, global_targets
-
-
-
-####################################################################
-# -------------------------- LOAD SCALERS ------------------------ #
-####################################################################
-def load_inr_scalers(node_feature_scaler_path,
-                     global_feature_scaler_path, 
-                     node_target_scaler_path):
-    node_feature_scaler = torch.load(node_feature_scaler_path)
-    node_target_scaler = torch.load(node_target_scaler_path)
-    global_feature_scaler = torch.load(global_feature_scaler_path)
-    return node_feature_scaler, node_target_scaler, global_feature_scaler
 
 
 ####################################################################
