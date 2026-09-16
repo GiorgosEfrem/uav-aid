@@ -38,11 +38,11 @@ NUM_WORKERS = 4 if torch.cuda.is_available() else 0
 EPOCHS = 100
 N_FOLDS = 5
 
-MODEL_FOLDER_PATH = Path("ml_tasks/mlp/model_files/optimization")    
+MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mlp/model_files/optimization")    
 if MODEL_FOLDER_PATH is not None:
     os.makedirs(MODEL_FOLDER_PATH, exist_ok=True)
     
-DATASETS_PATH = Path("ml_tasks/mlp/model_files/data_splits")
+DATASETS_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mlp/model_files/data_splits")
 
 
 
@@ -376,7 +376,8 @@ def objective(trial, combined_df=combined_df, folds=folds_IDs,
 
 
 ################################## OPTIMIZATION ##################################
-optuna_file = os.path.join(os.path.join("sqlite:///", MODEL_FOLDER_PATH), "optuna_mlp_study.db")
+optuna_db_path = MODEL_FOLDER_PATH / "optuna_mlp_study.db"
+optuna_file = f"sqlite:///{optuna_db_path}"
 study_name = "base_mlp_kfold_hyperparameter_optimization"
 
 os.environ.setdefault("OPTUNA_SQLITE_JOURNAL_MODE", "WAL")

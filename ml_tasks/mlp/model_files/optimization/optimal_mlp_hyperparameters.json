@@ -1,0 +1,12 @@
+{
+    "num_hidden_dims": 4,
+    "hidden_dim_0": 161,
+    "hidden_dim_1": 242,
+    "hidden_dim_2": 165,
+    "hidden_dim_3": 116,
+    "dropout": 0.13768874484463128,
+    "batch_size": 16,
+    "learning_rate": 0.00241623098653724,
+    "weight_decay": 0.0001323976947760484,
+    "scheduler_factor": 0.5699060212196895
+}

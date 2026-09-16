@@ -45,7 +45,7 @@ DATASETS_PATH = MODEL_FOLDER_PATH / "data_splits"
 
 HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "mlp_hyperparameters.json"
 with open(HYPERPARAMETERS_FILE, "r") as f:
-    hyperparams = json.load(f)
+    hp = json.load(f)
 
 PLOT_PATH = MODEL_FOLDER_PATH / "figures"
 if os.path.exists(PLOT_PATH) == False:
@@ -156,13 +156,13 @@ print("Done", flush=True)
 ########################################### BUILD DATALOADERS ###########################################
 print("\n8. Creating mlp dataloaders...", flush=True)
 train_loader = DataLoader(train_dataset, 
-                            batch_size=hyperparams["batch_size"],
-                            shuffle=True)
+                          batch_size=hp["batch_size"],
+                          shuffle=True)
 val_loader = DataLoader(val_dataset,
-                        batch_size=hyperparams["batch_size"],
+                        batch_size=hp["batch_size"],
                         shuffle=False)
 test_loader = DataLoader(test_dataset,
-                        batch_size=hyperparams["batch_size"],
+                        batch_size=hp["batch_size"],
                         shuffle=False)
 print("Done", flush=True)
 
@@ -172,20 +172,20 @@ print("Done", flush=True)
 print("\n9. Initializing the model, optimizer and scheduler...", flush=True)
 model = WingMLP(
     features=features,
-    hidden_dims=[hyperparams[f"hidden_dim_{i}"] for i in range(hyperparams["num_hidden_dims"])],
+    hidden_dims=[hp[f"hidden_dim_{i}"] for i in range(hp["num_hidden_dims"])],
     targets=targets,
-    dropout=hyperparams["dropout"],
-    layernorm=[bool(hyperparams[f"layernorm_{i}"]) for i in range(hyperparams["num_hidden_dims"])],
+    dropout=hp["dropout"],
+    layernorm=[bool(hp[f"layernorm_{i}"]) for i in range(hp["num_hidden_dims"])],
 ).to(DEVICE)
 
 optimizer = torch.optim.Adam(
     model.parameters(), 
-    lr=hyperparams["learning_rate"], 
-    weight_decay=hyperparams["weight_decay"]
+    lr=hp["learning_rate"], 
+    weight_decay=hp["weight_decay"]
 )
 scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
     optimizer, 
-    factor=0.5, 
+    factor=hp["scheduler_factor"], 
     patience=5
 )
 print("Done", flush=True)
@@ -240,10 +240,11 @@ for epoch in range(1, EPOCHS + 1):
             scheduler=None,
             device= DEVICE,
             is_training_enabled=True,
-            target_lambdas=torch.tensor([hyperparams['lambda_cl'], 
-                                            hyperparams['lambda_cd'], 
-                                            hyperparams['lambda_cm']], 
-                                        dtype=torch.float32, device=DEVICE)
+            target_lambdas=torch.tensor([hp['lambda_cl'], 
+                                         hp['lambda_cd'], 
+                                         hp['lambda_cm']], 
+                                         dtype=torch.float32, 
+                                         device=DEVICE)
         )
     
     
@@ -259,10 +260,11 @@ for epoch in range(1, EPOCHS + 1):
         scheduler=scheduler,
         device= DEVICE,
         is_training_enabled=False,
-        target_lambdas=torch.tensor([hyperparams['lambda_cl'], 
-                                        hyperparams['lambda_cd'], 
-                                        hyperparams['lambda_cm']], 
-                                    dtype=torch.float32, device=DEVICE)
+        target_lambdas=torch.tensor([hp['lambda_cl'], 
+                                     hp['lambda_cd'], 
+                                     hp['lambda_cm']], 
+                                     dtype=torch.float32, 
+                                     device=DEVICE)
     )
     
     # === Check for best model ===
