@@ -1,8 +1,7 @@
 import numpy as np
 import torch
-import pickle as pkl
+
 import pandas as pd
-from mlp_model import WingMLP
 
 
 
@@ -23,46 +22,7 @@ def encode_aoa_features(X, aoa_grid_deg, aoa_feature_indices):
 
 
 
-def load_feature_target_lists(features_file_path,
-                              targets_file_path):
-    with open(features_file_path, "rb") as f:
-        features = pkl.load(f)
-    with open(targets_file_path, "rb") as f:
-        targets = pkl.load(f)
-    return features, targets
-
-
-
-
-def load_scalers(feature_scaler_path, target_scaler_path):
-    feature_scaler = torch.load(feature_scaler_path)
-    target_scaler = torch.load(target_scaler_path)
-    return feature_scaler, target_scaler
-
-
-
-def load_model(device: torch.device,
-               model_pth_path: str, 
-               features: list,
-               hidden_dims: list, 
-               targets: list, 
-               dropout: float,
-               layernorm: list):
-    
-    model = WingMLP(features, 
-                    hidden_dims, 
-                    targets, 
-                    dropout, 
-                    layernorm).to(device)
-    
-    state = torch.load(model_pth_path, map_location=device)
-    model.load_state_dict(state)
-    model.eval()
-    
-    return model
-
-
-
+@torch.inference_mode()
 def infer_model(model, x, target_scaler):
     with torch.no_grad():
         y = model(x)

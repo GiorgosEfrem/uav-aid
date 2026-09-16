@@ -22,9 +22,8 @@ from mlp_dataset import MLP_Dataset
 from mlp_training_function import train_mlp
 
 from ml_tasks.common_utils import set_seed, to_float
-from mlp_plots import (plot_losses, 
-                       plot_r2_scores,
-                       plot_pred_vs_truth_mlp, 
+from ml_tasks.common_plots import plot_losses, plot_r2_scores
+from mlp_plots import (plot_pred_vs_truth_mlp, 
                        plot_clmax_density_heatmap,
                        plot_cdmin_density_heatmap,
                        plot_mlp_polars)

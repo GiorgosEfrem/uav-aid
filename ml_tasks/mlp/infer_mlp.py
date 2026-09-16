@@ -1,8 +1,9 @@
 import os
 import sys
+import json
+import pickle as pkl
 import numpy as np
 import pandas as pd
-
 import torch
 from pathlib import Path
 
@@ -10,16 +11,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-
-from mlp_utils import (encode_aoa_features,
-                       load_feature_target_lists,
-                       load_scalers,
-                       load_model,
-                       infer_model)
-
-
-from ml_tasks.common_utils import load_hyperparameters
-
+from mlp_model import WingMLP
+from mlp_utils import encode_aoa_features, infer_model
 from mlp_plots import plot_mlp_polars
 
 
@@ -100,26 +93,31 @@ if __name__ == "__main__":
     
     test_data_file = os.path.join(MODEL_FOLDER_PATH, "data_splits/test_data_100.csv")
     hyperparameters_file = os.path.join(MODEL_FOLDER_PATH, "mlp_hyperparameters.json")
-    model_file = os.path.join(MODEL_FOLDER_PATH, "trained_model_state.pth")
+    model_pth_path = os.path.join(MODEL_FOLDER_PATH, "trained_model_state.pth")
     
-    hp = load_hyperparameters(hyperparameters_file)
+    with open(hyperparameters_file) as f:
+        hp = json.load(f)
     
-    features, targets = load_feature_target_lists(os.path.join(MODEL_FOLDER_PATH, "features.pkl"),
-                                                  os.path.join(MODEL_FOLDER_PATH, "targets.pkl"))
+    with open(os.path.join(MODEL_FOLDER_PATH, "features.pkl"), "rb") as f:
+        features = pkl.load(f)
+    with open(os.path.join(MODEL_FOLDER_PATH, "targets.pkl"), "rb") as f:
+        targets = pkl.load(f)
     
-    feature_scaler, target_scaler = load_scalers(os.path.join(MODEL_FOLDER_PATH, "feature_scaler.pth"),
-                                                 os.path.join(MODEL_FOLDER_PATH, "target_scaler.pth"))
+    feature_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "feature_scaler.pth"), map_location=DEVICE)
+    target_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "target_scaler.pth"), map_location=DEVICE)
     
-    model = load_model(
-        DEVICE,
-        model_file, 
-        features,
-        hidden_dims=[hp[f"hidden_dim_{i}"] for i in range(hp["num_hidden_dims"])],
-        targets=targets,
-        dropout=hp["dropout"],
-        layernorm=[hp[f"layernorm_{i}"] for i in range(hp["num_hidden_dims"])]
-    )
     
+    model = WingMLP(features, 
+                    hidden_dims=[hp[f"hidden_dim_{i}"] for i in range(hp["num_hidden_dims"])], 
+                    targets=targets, 
+                    dropout=hp["dropout"], 
+                    layernorm=[hp[f"layernorm_{i}"] for i in range(hp["num_hidden_dims"])]
+                    ).to(DEVICE)
+    
+    state = torch.load(model_pth_path, map_location=DEVICE)
+    model.load_state_dict(state)
+    model.eval()
+
     
     # Load test dataframe
     test_df = pd.read_csv(test_data_file)

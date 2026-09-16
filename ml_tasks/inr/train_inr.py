@@ -26,9 +26,9 @@ from ml_tasks.common_utils import (set_seed,
                                    init_r2_acc,
                                    finalize_r2)
 
+from ml_tasks.common_plots import plot_losses, plot_r2_scores
 from inr_plots import plot_nodal_pred_vs_truth_inr, plot_global_pred_vs_truth_inr
 
-from ml_tasks.mlp.mlp_plots import plot_losses, plot_r2_scores
 
 
 

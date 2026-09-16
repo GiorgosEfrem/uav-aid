@@ -19,11 +19,6 @@ def to_float(x):
 
 
 
-def load_hyperparameters(hp_file_path):
-    with open(hp_file_path) as f:
-        best_hp = json.load(f)
-    return best_hp
-
 
 
 ####################################################################
@@ -265,36 +260,6 @@ def encode_aoa_scaled(
         xn[:, idx_alpha_eff] = (alpha_eff_u - n_mean[idx_alpha_eff]) / n_std[idx_alpha_eff]
             
     return xn, xg
-
-
-
-# LOAD FEATURE AND TARGET LISTS
-def load_geom_feature_target_lists(
-    node_features_file_path,
-    global_features_file_path,
-    node_targets_file_path,
-    global_targets_file_path
-):
-    with open(node_features_file_path, "rb") as f:
-        node_features = pkl.load(f)
-    with open(global_features_file_path, "rb") as f:
-        global_features = pkl.load(f)
-    with open(node_targets_file_path, "rb") as f:
-        node_targets = pkl.load(f)
-    with open(global_targets_file_path, "rb") as f:
-        global_targets = pkl.load(f)  
-    return node_features, node_targets, global_features, global_targets
-
-
-
-# LOAD SCALERS
-def load_geom_scalers(node_feature_scaler_path,
-                      global_feature_scaler_path, 
-                      node_target_scaler_path):
-    node_feature_scaler = torch.load(node_feature_scaler_path)
-    node_target_scaler = torch.load(node_target_scaler_path)
-    global_feature_scaler = torch.load(global_feature_scaler_path)
-    return node_feature_scaler, node_target_scaler, global_feature_scaler
 
 
 

@@ -14,50 +14,11 @@ sys.path.insert(0, str(REPO_ROOT))
 from ml_tasks.common_utils import encode_aoa_scaled, integrate_fields
 
 
-####################################################################
-# --------------------------- LOAD MODEL ------------------------- #
-####################################################################
-def load_gcn_model(
-    device: torch.device,
-    model_pth_path: str, 
-    node_features: list,
-    node_targets: list,
-    node_encoder_dims: list,
-    
-    gnn_depth: int,
-    dropout_rate: float,
-    
-    node_decoder_dims: list,
-    
-    global_features: list,
-    hype_hidden_dims: list
-):
-    
-    model = Wing_GCN_FiLM(
-        node_feature_dim=len(node_features),
-        node_target_dim=len(node_targets),
-        node_encoder_dims=node_encoder_dims,
-        
-        gnn_depth=gnn_depth,
-        dropout_rate=dropout_rate,
-        
-        node_decoder_dims=node_decoder_dims,
-        
-        hype_feature_dim=len(global_features),
-        hype_hidden_dims=hype_hidden_dims
-    ).to(device)
-    
-    state = torch.load(model_pth_path, map_location=device)
-    model.load_state_dict(state)
-    model.eval()
-    
-    return model
-
-
 
 ####################################################################
 # --------------------------- INFER MODEL ------------------------ #
 ####################################################################
+@torch.inference_mode()
 def infer_gcn_model(model, x_node, x_global, edge_index, batch_idx, 
                     node_feature_scaler,
                     node_target_scaler,

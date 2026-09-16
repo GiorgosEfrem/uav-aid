@@ -14,44 +14,10 @@ sys.path.insert(0, str(REPO_ROOT))
 from ml_tasks.common_utils import encode_aoa_scaled, integrate_fields
 
 
-
-####################################################################
-# --------------------------- LOAD MODEL ------------------------- #
-####################################################################
-def load_inr_model(
-    device: torch.device,
-    model_pth_path: str, 
-    node_features: list,
-    global_features: list,
-    inr_hidden_dims: list, 
-    inr_dropout: float,
-    use_fourier: bool,
-    num_fourier_features: int,
-    sigmas: list,
-    hype_hidden_dims: list
-):
-    
-    model = WingINR(
-        node_feature_dim=len(node_features),
-        inr_hidden_dims=inr_hidden_dims,
-        inr_dropout=inr_dropout,
-        use_fourier=use_fourier,
-        num_fourier_features=num_fourier_features,
-        sigmas=sigmas,
-        hype_feature_dim=len(global_features),
-        hype_hidden_dims=hype_hidden_dims
-    ).to(device)
-    
-    state = torch.load(model_pth_path, map_location=device)
-    model.load_state_dict(state)
-    model.eval()
-    
-    return model
-
-
 ####################################################################
 # --------------------------- INFER MODEL ------------------------ #
 ####################################################################
+@torch.inference_mode()
 def infer_inr_model(model, x_nodal, x_global, batch_idx, 
                     node_feature_scaler, node_target_scaler,
                     global_feature_scaler):

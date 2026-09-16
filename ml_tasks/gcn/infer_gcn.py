@@ -2,6 +2,8 @@ import os
 import sys
 import pandas as pd
 import numpy as np
+import pickle as pkl
+import json
 import torch
 from pathlib import Path
 
@@ -9,16 +11,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from ml_tasks.common_utils import (load_hyperparameters,
-                                   load_geom_feature_target_lists, 
-                                   load_geom_scalers)
-from gcn_utils import load_gcn_model, infer_gcn_model
-
+from gcn_utils import infer_gcn_model
+from gcn_model import Wing_GCN_FiLM
 from gcn_dataset import WingGCNDataSet
-
-
-
-
+from ml_tasks.common_plots import plot_field_residuals
 
 
 
@@ -35,35 +31,38 @@ if __name__ == "__main__":
     
     DATASET_SPLITS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits/")
     
-    hp = load_hyperparameters(HYPERPARAMETERS_FILE)
+    # Read hyperparameters
+    with open(HYPERPARAMETERS_FILE) as f:
+        hp = json.load(f)
     
-    (node_features, node_targets,
-     global_features, global_targets) = load_geom_feature_target_lists(
-         os.path.join(MODEL_FOLDER_PATH, "node_features.pkl"),
-         os.path.join(MODEL_FOLDER_PATH, "global_features.pkl"),
-         os.path.join(MODEL_FOLDER_PATH, "node_targets.pkl"),
-         os.path.join(MODEL_FOLDER_PATH, "global_targets.pkl")
-     )
+    # Read feature and target names
+    with open(os.path.join(MODEL_FOLDER_PATH, "node_features.pkl"), "rb") as f:
+        node_features = pkl.load(f)
+    with open(os.path.join(MODEL_FOLDER_PATH, "node_targets.pkl"), "rb") as f:
+        node_targets = pkl.load(f)
+    with open(os.path.join(MODEL_FOLDER_PATH, "global_features.pkl"), "rb") as f:
+        global_features = pkl.load(f)
+    with open(os.path.join(MODEL_FOLDER_PATH, "global_targets.pkl"), "rb") as f:
+        global_targets = pkl.load(f)
     
-    (node_feature_scaler, 
-     node_target_scaler,
-     global_feature_scaler) = load_geom_scalers(
-         os.path.join(MODEL_FOLDER_PATH, "node_feature_scaler.pth"),
-         os.path.join(MODEL_FOLDER_PATH, "node_target_scaler.pth"),
-         os.path.join(MODEL_FOLDER_PATH, "global_feature_scaler.pth")
-     )
+    # Load scalers
+    node_feature_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "node_feature_scaler.pth"), map_location=DEVICE)
+    node_target_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "node_target_scaler.pth"), map_location=DEVICE)
+    global_feature_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "global_feature_scaler.pth"), map_location=DEVICE)
     
-    model = load_gcn_model(
-        device=DEVICE,
-        model_pth_path=MODEL_FILE,
-        node_features=node_features,
-        node_targets=node_targets,
+    # Load the model
+    model = Wing_GCN_FiLM(
+        node_feature_dim=len(node_features), node_target_dim=len(node_targets),
         node_encoder_dims=[hp[f"node_encoder_dim_{i}"] for i in range(hp["node_encoder_layers"])],
-        gnn_depth=hp["gnn_depth"],
-        dropout_rate=hp["dropout_rate"],
-        global_features=global_features,
+        gnn_depth=hp["gnn_depth"], dropout_rate=hp["dropout_rate"],
+        node_decoder_dims=[hp[f"node_decoder_dim_{i}"] for i in range(hp["node_decoder_layers"])],
+        hype_feature_dim=len(global_features),
         hype_hidden_dims=[hp[f"hype_hidden_dim_{i}"] for i in range(hp["hype_hidden_layers"])],
-    )
+    ).to(DEVICE)
+    model.load_state_dict(torch.load(MODEL_FOLDER_PATH / "trained_model_state.pth",
+                                     map_location=DEVICE, weights_only=True))
+    model.eval()
+    
     
     # Load test dataframe
     test_aero_df = pd.read_parquet(os.path.join(DATASET_SPLITS_PATH, "aero_test_data_10.parquet"))
@@ -99,24 +98,24 @@ if __name__ == "__main__":
     )
     
     
-    aoa_node_feaature_indices = {
-        "Un" : node_features.index("Un"),
-        "alpha_eff": node_features.index("alpha_eff"),
-    }
+    # aoa_node_feaature_indices = {
+    #     "Un" : node_features.index("Un"),
+    #     "alpha_eff": node_features.index("alpha_eff"),
+    # }
     
-    aoa_global_feature_indices = {
-        "AoA":             global_features.index("AoA"),
-        "AoA_squared":     global_features.index("AoA_squared"),
-        "sin_AoA":         global_features.index("sin_AoA"),
-        "cos_AoA":         global_features.index("cos_AoA"),
-        "sin_AoA_squared": global_features.index("sin_AoA_squared"),
-        "cos_AoA_squared": global_features.index("cos_AoA_squared")
-    }
+    # aoa_global_feature_indices = {
+    #     "AoA":             global_features.index("AoA"),
+    #     "AoA_squared":     global_features.index("AoA_squared"),
+    #     "sin_AoA":         global_features.index("sin_AoA"),
+    #     "cos_AoA":         global_features.index("cos_AoA"),
+    #     "sin_AoA_squared": global_features.index("sin_AoA_squared"),
+    #     "cos_AoA_squared": global_features.index("cos_AoA_squared")
+    # }
     
-    aoa_sweep = np.arange(-4., 24., 1.)
+    # aoa_sweep = np.arange(-4., 24., 1.)
     
-    all_existing = []
-    all_sweeps = []
+    # all_existing = []
+    # all_sweeps = []
     
     with torch.no_grad():
         
