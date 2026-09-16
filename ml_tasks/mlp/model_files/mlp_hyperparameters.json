@@ -12,6 +12,7 @@
     "layernorm_0": "False",
     "layernorm_1": "False",
     "layernorm_2": "False",
+    "layernorm_3": "False",
     "lambda_cl": 1.0,
     "lambda_cd": 1.0,
     "lambda_cm": 1.0
