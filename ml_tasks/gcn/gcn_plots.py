@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import matplotlib.pyplot as plt
 
-from gcn.gcn_utils import infer_gcn_model
+from gcn_utils import infer_gcn_model
 
 # Add repository root to Python path
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -37,10 +37,10 @@ def plot_nodal_pred_vs_truth_gcn(
             edge_idx = batch_data.edge_index.to(device)
             batch_idx  = batch_data.batch.to(device)
             
-            pred = model(x, u, edge_idx, batch_idx)
+            node_pred = model(x, u, edge_idx, batch_idx)
             
             true.append(target_scaler.inverse_transform(y.detach().cpu().numpy()))
-            pred.append(target_scaler.inverse_transform(pred.detach().cpu().numpy()))
+            pred.append(target_scaler.inverse_transform(node_pred.detach().cpu().numpy()))
             
     # concatenate along batch dimension
     true = np.concatenate(true, axis=0)

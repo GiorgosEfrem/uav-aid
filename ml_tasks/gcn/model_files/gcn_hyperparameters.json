@@ -1,0 +1,21 @@
+{
+    "node_encoder_hidden_layers" : 2,
+    "node_encoder_hidden_dim_0" : 32,
+    "node_encoder_hidden_dim_1" : 64,
+    "gnn_depth" : 4,
+    "dropout_rate" : 0.0,
+    "node_decoder_hidden_layers" : 2,
+    "node_decoder_hidden_dim_0" : 64,
+    "node_decoder_hidden_dim_1" : 32,
+    "hype_hidden_layers" : 2,
+    "hype_hidden_dim_0" : 46,
+    "hype_hidden_dim_1" : 46,
+    "batch_size" : 16,
+    "learning_rate" : 0.00345,
+    "weight_decay" : 7.165714505758249e-06,
+    "scheduler_factor" : 0.5,
+    "lambda_cp": 1.0,
+    "lambda_cfx": 1.0,
+    "lambda_cfy": 1.0,
+    "lambda_cfz": 1.0
+}

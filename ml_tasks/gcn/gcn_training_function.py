@@ -21,7 +21,7 @@ def train_gcn(model,
               collect_metrics=False,
               r2_acc=None):
     
-    lambdas_nodal = lambdas_nodal.to(device)
+    lambdas = lambdas.to(device)
     
     epoch_loss = 0.0
     epoch_per_target_loss = 0.0
@@ -59,8 +59,9 @@ def train_gcn(model,
         if collect_metrics and (r2_acc is not None):
             with torch.no_grad():
                 update_r2_acc(r2_acc,
-                              pred.detach(), y_true,
-                              batch_idx)
+                              y_global_pred=None, y_global_true=None,
+                              y_nodal_pred=pred.detach(), y_nodal_true=y_true,
+                              batch_index=batch_idx)
         
         epoch_loss += total_loss_batch.item()   #  weighted
         epoch_per_target_loss += per_target_loss_batch.detach().cpu().numpy()   # not weighted

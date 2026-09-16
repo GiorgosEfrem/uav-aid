@@ -51,15 +51,15 @@ DATASETS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits/
 
 HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "gcn_hyperparameters.json"
 with open(HYPERPARAMETERS_FILE, "r") as f:
-    hyperparams = json.load(f)
+    hp = json.load(f)
 
 PLOT_PATH = MODEL_FOLDER_PATH / "figures"
 if os.path.exists(PLOT_PATH) == False:
     os.mkdir(PLOT_PATH)
 
-POLAR_PATH = MODEL_FOLDER_PATH / "polars"
-if os.path.exists(POLAR_PATH) == False:
-    os.mkdir(POLAR_PATH)
+# POLAR_PATH = MODEL_FOLDER_PATH / "polars"
+# if os.path.exists(POLAR_PATH) == False:
+#     os.mkdir(POLAR_PATH)
 
 
 
@@ -251,14 +251,14 @@ val_dataset = WingGCNDataSet(
     global_features=global_features, global_targets=global_targets,
 ).to(DEVICE)
 
-test_dataset = WingGCNDataSet(
-    df_fields=test_field_df,
-    df_aero=test_aero_df,
-    X_node_tensor=X_test_node_tensor, y_node_tensor=y_test_node_tensor,
-    X_global_tensor=X_test_global_tensor, y_global_tensor=y_test_global_tensor,
-    node_features=node_features, node_targets=node_targets,
-    global_features=global_features, global_targets=global_targets,
-).to(DEVICE)
+# test_dataset = WingGCNDataSet(
+#     df_fields=test_field_df,
+#     df_aero=test_aero_df,
+#     X_node_tensor=X_test_node_tensor, y_node_tensor=y_test_node_tensor,
+#     X_global_tensor=X_test_global_tensor, y_global_tensor=y_test_global_tensor,
+#     node_features=node_features, node_targets=node_targets,
+#     global_features=global_features, global_targets=global_targets,
+# ).to(DEVICE)
 time_taken_to_create_datasets = time.time() - dataset_timer
 print(f"[TIMER] Time taken to create dataloaders: {time_taken_to_create_datasets:.2f} sec", flush=True)
 print("Done", flush=True)
@@ -268,14 +268,14 @@ print("Done", flush=True)
 ########################################### BUILD DATALOADERS ###########################################
 print("\n9. Creating graph dataloaders...", flush=True)
 train_loader = DataLoader(train_dataset, 
-                          batch_size=hyperparams["batch_size"],
+                          batch_size=hp["batch_size"],
                           shuffle=True)
 val_loader = DataLoader(val_dataset,
-                        batch_size=hyperparams["batch_size"],
+                        batch_size=hp["batch_size"],
                         shuffle=False)
-test_loader = DataLoader(test_dataset,
-                        batch_size=hyperparams["batch_size"],
-                        shuffle=False)
+# test_loader = DataLoader(test_dataset,
+#                         batch_size=hp["batch_size"],
+#                         shuffle=False)
 print("Done", flush=True)
 
 
@@ -286,26 +286,26 @@ print("\n10. Initializing the model, optimizer and scheduler...", flush=True)
 model = Wing_GCN_FiLM(
     node_feature_dim=len(node_features), 
     node_target_dim=len(node_targets),
-    node_encoder_dims=[hyperparams[f"node_encoder_dim_{i}"] for i in range(hyperparams["node_encoder_layers"])],
+    node_encoder_dims=[hp[f"node_encoder_hidden_dim_{i}"] for i in range(hp["node_encoder_hidden_layers"])],
     
-    gnn_depth=hyperparams["gnn_depth"],
-    dropout_rate=hyperparams["dropout_rate"],
+    gnn_depth=hp["gnn_depth"],
+    dropout_rate=hp["dropout_rate"],
     
-    node_decoder_dims=[hyperparams[f"node_decoder_dim_{i}"] for i in range(hyperparams["node_decoder_layers"])],
+    node_decoder_dims=[hp[f"node_decoder_hidden_dim_{i}"] for i in range(hp["node_decoder_hidden_layers"])],
     
     hype_feature_dim=len(global_features),
-    hype_hidden_dims=[hyperparams[f"hype_hidden_dim_{i}"] for i in range(hyperparams["hype_hidden_layers"])]
+    hype_hidden_dims=[hp[f"hype_hidden_dim_{i}"] for i in range(hp["hype_hidden_layers"])]
 ).to(DEVICE)
 
 
 optimizer = torch.optim.Adam(
     model.parameters(), 
-    lr=hyperparams["learning_rate"], 
-    weight_decay=hyperparams["weight_decay"]
+    lr=hp["learning_rate"], 
+    weight_decay=hp["weight_decay"]
 )
 scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
     optimizer, 
-    factor=0.5, 
+    factor=hp["scheduler_factor"], 
     patience=5
 )
 print("Done", flush=True)
@@ -339,8 +339,8 @@ for epoch in range(1, EPOCHS + 1):
     print(f"\n=== Epoch {epoch}/{EPOCHS} ===", flush=True)
     
     # Initialize r2 accumulators
-    train_r2_acc = init_r2_acc(DEVICE, n_nodal=len(node_targets))
-    val_r2_acc = init_r2_acc(DEVICE, n_nodal=len(node_targets))
+    train_r2_acc = init_r2_acc(DEVICE, n_global=None, n_nodal=len(node_targets))
+    val_r2_acc = init_r2_acc(DEVICE, n_global=None, n_nodal=len(node_targets))
     
     # === TRAIN ===
     with torch.enable_grad():
@@ -354,10 +354,10 @@ for epoch in range(1, EPOCHS + 1):
             scheduler=None,
             device= DEVICE,
             is_training_enabled=True,
-            lambdas=torch.tensor([hyperparams["lambda_cp"],
-                                  hyperparams["lambda_cfx"],
-                                  hyperparams["lambda_cfy"],
-                                  hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+            lambdas=torch.tensor([hp["lambda_cp"],
+                                  hp["lambda_cfx"],
+                                  hp["lambda_cfy"],
+                                  hp["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
             collect_metrics=True,
             r2_acc=train_r2_acc
         )
@@ -374,10 +374,10 @@ for epoch in range(1, EPOCHS + 1):
         scheduler=scheduler,
         device= DEVICE,
         is_training_enabled=False,
-        lambdas=torch.tensor([hyperparams["lambda_cp"],
-                              hyperparams["lambda_cfx"],
-                              hyperparams["lambda_cfy"],
-                              hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+        lambdas=torch.tensor([hp["lambda_cp"],
+                              hp["lambda_cfx"],
+                              hp["lambda_cfy"],
+                              hp["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
         collect_metrics=True,
         r2_acc=val_r2_acc
     )
@@ -491,14 +491,14 @@ print("Saved history to:", hist_path)
 
 # LOSSES
 plot_losses(
-    train_target_losses=[history["train_loss"]["cp"], 
-                            history["train_loss"]["cf_x"], 
-                            history["train_loss"]["cf_y"], 
-                            history["train_loss"]["cf_z"]],
-    val_target_losses=[history["val_loss"]["cp"], 
-                        history["val_loss"]["cf_x"], 
-                        history["val_loss"]["cf_y"], 
-                        history["val_loss"]["cf_z"]],
+    train_losses=[history["train_loss"]["cp"], 
+                  history["train_loss"]["cf_x"], 
+                  history["train_loss"]["cf_y"], 
+                  history["train_loss"]["cf_z"]],
+    val_losses=[history["val_loss"]["cp"], 
+                history["val_loss"]["cf_x"], 
+                history["val_loss"]["cf_y"], 
+                history["val_loss"]["cf_z"]],
     target_names=["cp", "cf_x", "cf_y", "cf_z"],
     save_path=os.path.join(PLOT_PATH, "loss_history.png")
 )
@@ -506,10 +506,16 @@ plot_losses(
 
 # R2
 plot_r2_scores(
-    train_r2_scores=[history["train_r2"]["cp"], history["train_r2"]["cf_x"], history["train_r2"]["cf_y"], history["train_r2"]["cf_z"]],
-    val_r2_scores=[history["val_r2"]["cp"], history["val_r2"]["cf_x"], history["val_r2"]["cf_y"], history["val_r2"]["cf_z"]],
+    train_r2_scores=[history["train_r2"]["cp"], 
+                     history["train_r2"]["cf_x"], 
+                     history["train_r2"]["cf_y"], 
+                     history["train_r2"]["cf_z"]],
+    val_r2_scores=[history["val_r2"]["cp"], 
+                   history["val_r2"]["cf_x"], 
+                   history["val_r2"]["cf_y"], 
+                   history["val_r2"]["cf_z"]],
     target_names=["cp", "cf_x", "cf_y", "cf_z"],
-    save_path=os.path.join(PLOT_PATH, "nodal_target_R2.png")
+    save_path=os.path.join(PLOT_PATH, "node_target_R2.png")
 )
 
 
@@ -517,9 +523,9 @@ plot_r2_scores(
 plot_nodal_pred_vs_truth_gcn(
     model=model,
     data_loader=train_loader,
-    nodal_target_names=node_targets,
+    target_names=node_targets,
     target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "train_nodal_pred_vs_truth.png")
+    save_path=os.path.join(PLOT_PATH, "train_node_pred_vs_truth.png")
 )
 
 plot_global_pred_vs_truth_gcn(
@@ -536,8 +542,9 @@ plot_global_pred_vs_truth_gcn(
 plot_nodal_pred_vs_truth_gcn(
     model=model,
     data_loader=val_loader,
+    target_names=node_targets,
     target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "val_nodal_pred_vs_truth.png")
+    save_path=os.path.join(PLOT_PATH, "val_node_pred_vs_truth.png")
 )
 
 plot_global_pred_vs_truth_gcn(
@@ -551,19 +558,20 @@ plot_global_pred_vs_truth_gcn(
 )
 
 
-plot_nodal_pred_vs_truth_gcn(
-    model=model,
-    data_loader=test_loader,
-    target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "test_nodal_pred_vs_truth.png")
-)
+# plot_nodal_pred_vs_truth_gcn(
+#     model=model,
+#     data_loader=test_loader,
+#     target_names=node_targets,
+#     target_scaler=node_target_scaler,
+#     save_path=os.path.join(PLOT_PATH, "test_nodal_pred_vs_truth.png")
+# )
 
-plot_global_pred_vs_truth_gcn(
-    model=model,
-    data_loader=test_loader,
-    global_target_names=global_targets,
-    node_feature_scaler=node_feature_scaler,
-    node_target_scaler=node_target_scaler,
-    global_feature_scaler=global_feature_scaler,
-    save_path=os.path.join(PLOT_PATH, "test_global_pred_vs_truth.png")
-)
+# plot_global_pred_vs_truth_gcn(
+#     model=model,
+#     data_loader=test_loader,
+#     global_target_names=global_targets,
+#     node_feature_scaler=node_feature_scaler,
+#     node_target_scaler=node_target_scaler,
+#     global_feature_scaler=global_feature_scaler,
+#     save_path=os.path.join(PLOT_PATH, "test_global_pred_vs_truth.png")
+# )

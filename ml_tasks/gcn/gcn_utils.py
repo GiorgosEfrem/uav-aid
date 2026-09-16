@@ -2,9 +2,6 @@ import sys
 import torch
 import numpy as np
 from collections import defaultdict
-
-from gcn.gcn_model import Wing_GCN_FiLM
-
 from pathlib import Path
 
 # Add repository root to Python path
