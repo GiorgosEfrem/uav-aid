@@ -2,7 +2,7 @@
 
 **UAV-AID** is a three-dimensional steady-RANS aerodynamic dataset for fixed-wing UAV lifting surfaces, spanning broad variations in planform geometry, airfoil shape, scale, Reynolds number, and angle of attack. This repository provides the public UAV-AID datasets together with the code required to reproduce their selection, audit, aerodynamic characterization, and machine-learning benchmark workflows.
 
-<img src="figures_tables/UAV-AID.png" alt="UAV-AID" height=350>
+<img src="figures_tables/UAV-AID.png" alt="UAV-AID">
 
 ## Dataset at a glance
 
@@ -24,7 +24,7 @@
 
 The UAV-AID production and curation workflow is summarized below.
 
-<img src="figures_tables/data_audit_flowchart.png" alt="UAV-AID dataset hierarchy and curation workflow" height=400>
+<img src="figures_tables/data_audit_flowchart.png" alt="UAV-AID dataset hierarchy and curation workflow">
 
 *Figure 1. Hierarchical relationship between the registered design-space population, the processed CFD population, the wings with aerodynamic results, and the successive filtering stages used to define the final curated aerodynamic subset.*
 
@@ -41,12 +41,19 @@ The final **curated aerodynamic subset** contains **5,352 wings** and **52,471 r
 
 A deterministic space-filling subset of **1,000 wings** is selected from the curated aerodynamic population. The release provides aerodynamic coefficients corresponding to the scheduled AoA range for each selected geometry (geometry-wise aerodynamic polars)together with the corresponding planform variables, B-GAN latent coordinates, cartesian airfoil coordinates, operating conditions, aerodynamic coefficients, and retained numerical-quality metadata.
 
+The coefficient-level release is included directly in this repository:
+
+* `data/uav_aid_1000_wing_polars.csv`
+* `data/uav_aid_1000_wing_airfoils.csv`
+
 ### Nested 100-wing full-CFD dataset
 
 A second deterministic space-filling selection is performed from the frozen 1,000-wing public release to define the **100-wing full-CFD subset**. This nested release provides the corresponding high-fidelity CFD assets, including geometry files, computational meshes, solver files, force and moment histories, case metadata, and distributed surface-field data.
 
-The two public datasets should therefore be interpreted as **nested subsets of the final curated aerodynamic population**.
+The full-CFD release is hosted on Hugging Face because of its substantially larger storage requirements:
+[UAV-AID-100 on Hugging Face](https://huggingface.co/datasets/george-erfem/UAV-AID-100)
 
+The two public datasets should therefore be interpreted as **nested subsets of the final curated aerodynamic population**.
 
 
 ## UAV design-space overview
@@ -54,8 +61,7 @@ The two public datasets should therefore be interpreted as **nested subsets of t
 Each lifting surface is represented by **two trapezoidal planform sections** defined across three spanwise stations: centerline, kink, and tip.
 
 
-
-<img src="figures_tables/INDIANA_design_space.png" alt="Parametric wing planform representation" height=400>
+<img src="figures_tables/INDIANA_design_space.png" alt="Parametric wing planform representation">
 
 *Figure 2. Parametric wing planform representation*
 
@@ -78,35 +84,46 @@ Airfoil coordinates for the public 1,000-wing release are stored in
 [`data/uav_aid_1000_wing_airfoils.csv`](data/uav_aid_1000_wing_airfoils.csv).
 
 
+## Automated CFD generation framework
+
+UAV-AID was generated using an automated Python-based CFD workflow that connects geometry generation, mesh generation, solver execution, convergence monitoring, stall detection, and post-processing. Find more about the framework in this publication: [An Automated Framework for Streamlined CFD-Based Design and Optimization of Fixed-Wing UAV Wings](https://www.mdpi.com/1999-4893/18/4/186). OpenVSP is used for parametric wing construction, ANSA for automated preprocessing and meshing, and ANSYS Fluent/PyFluent for the AoA-resolved CFD calculations and extraction of aerodynamic quantities.
+
+<img src="figures_tables/automated_cfd_framework.png" alt="Automated CFD framework used to generate UAV-AID" height="650">
+
+*Figure 3. Automated CFD framework used to generate the UAV-AID production database.*
+
+The present repository focuses on the resulting datasets, their audit and characterization, and the reproducible benchmark workflows. Detailed implementation and validation of the automated CFD framework are documented in the associated framework publication.
+
 
 ## Repository structure
 
 ```text
 uav-aid/
-├── data/                 # Public dataset files and frozen ID lists
-├── scripts/              # Dataset analysis, audit, plotting, and selection
-│   └── README.md         # Script inventory, inputs, outputs, and commands
-├── figures_tables/       # Pre-generated manuscript/public-release outputs
-│   ├── chapter_33/       # Design-space maps and distributions
-│   ├── chapter_5/        # CFD production summary
-│   ├── chapter_611/      # Design-space/subset representativeness
-│   ├── chapter_612/      # Convergence-rate diagnostics
-│   ├── chapter_613/      # Near-wall y⁺ diagnostics
-│   ├── chapter_614/      # Coefficient-quality checks
-│   ├── chapter_71/       # Aerodynamic envelopes
-│   ├── chapter_72/       # Polar-derived characteristics
-│   ├── chapter_73/       # Stall-related behavior
-│   └── chapter_74/       # Geometry/operating-condition trends
-├── ml_tasks/             # Machine-learning benchmark workflows
-│   ├── mlp/              # MLP aerodynamic surrogate
-│   └── gdl/              # Geometric deep-learning benchmark
-├── airfoil_bgan/         # B-GAN checkpoint and reconstruction utilities
-├── LICENSE               # MIT licence for source code
-└── LICENSE-DATA.md       # CC BY 4.0 licence for released data
+├── data/                  # Public dataset files and frozen ID lists
+├── scripts/               # Dataset analysis, audit, plotting, and selection
+│   └── README.md          # Script inventory, inputs, outputs, and commands
+├── figures_tables/        # Pre-generated manuscript/public-release outputs
+│   ├── chapter_33/        # Design-space maps and distributions
+│   ├── chapter_5/         # CFD production summary
+│   ├── chapter_611/       # Design-space/subset representativeness
+│   ├── chapter_612/       # Convergence-rate diagnostics
+│   ├── chapter_613/       # Near-wall y⁺ diagnostics
+│   ├── chapter_614/       # Coefficient-quality checks
+│   ├── chapter_71/        # Aerodynamic envelopes
+│   ├── chapter_72/        # Polar-derived characteristics
+│   ├── chapter_73/        # Stall-related behavior
+│   └── chapter_74/        # Geometry/operating-condition trends
+├── ml_tasks/              # Machine-learning benchmark workflows
+│   ├── mlp/               # MLP aerodynamic-coefficient surrogate
+│   └── gcn/               # FiLM-GCN surface-field surrogate
+├── airfoil_bgan/          # B-GAN checkpoint and reconstruction utilities
+├── graphs/                # Wing graph representation construction
+├── fetch_fields_fluent/   # Request field data from .cas.h5 and .dat.h5 Fluent files and save in readable CSV format
+├── LICENSE                # MIT licence for source code
+└── LICENSE-DATA.md        # CC BY 4.0 licence for released data
 ```
 
 For folder-level details, use the README file located inside each major repository directory.
-
 
 
 ## Dependencies
@@ -123,18 +140,31 @@ For most workflows Python 3.9 or newer is recommended. Machine-learning workflow
 * tensorflow
 
 
-
 ## Machine-learning benchmarks
 
-The repository includes reproducible machine-learning workflows for aerodynamic surrogate modelling.
+The repository includes reproducible benchmark workflows at both integrated-coefficient and distributed surface-field levels. The benchmark-specific README files contain the corresponding preprocessing, split, training, and evaluation details.
+
 
 ### Neural Network aerodynamic surrogate
 
-This section should contain the machine learning task and an image representing the model.
+The coefficient-level benchmark uses a fully connected multilayer perceptron (MLP) to map global wing geometry and operating-condition descriptors directly to the integrated aerodynamic coefficients $C_L$, $C_D$, and $C_M$. This provides a compact baseline for geometry-to-aerodynamics regression using the public aerodynamic-polar data.
 
-### GDL task (to be determined)
+<img src="ml_tasks/mlp/model_files/Vanila_MLP.png" alt="Vanilla MLP">
 
-This section should contain the machine learning task and an image representing the model.
+*Figure 4. Baseline MLP architecture for prediction of integrated aerodynamic coefficients from wing geometry and operating-condition features.*
+
+The complete workflow is provided under `ml_tasks/mlp/`
+
+### Feature-wise Linear Modulated Graph Convolutional Network (FiLM-GCN)
+
+The field-level benchmark represents each wing surface mesh as a graph and predicts node-wise aerodynamic quantities. Local node geometry and orientation features are processed through graph-convolution/message-passing layers, while global wing and operating-condition features condition a hypernetwork that generates the FiLM shift-and-scale parameters applied to the graph representation. The model outputs distributed pressure and wall-shear-stress quantities on the wing surface.
+
+<img src="ml_tasks/gcn/model_files/FiLM_GCN.png" alt="FiLM-GCN surface-field surrogate">
+
+*Figure 5. FiLM-modulated graph convolutional architecture for prediction of distributed wing-surface pressure and shear-stress fields.*
+
+The complete workflow is provided under `ml_tasks/gcn/`.
+
 
 
 ## Intended uses
@@ -169,15 +199,11 @@ SST model.
 - **Public release size** — the coefficient-level public release contains 1,000 wings, while full CFD solution data are provided for a nested 100-wing subset. The complete production database is not publicly distributed.
 
 
+## Paper access and citation
 
-## Dataset / paper access and citation
+[UAV-AID manuscript citation]() and [DOI]() currently not available.
 
-> **TODO:** Insert the public dataset repository URL and DOI once the release record is finalized.
-
-> **TODO:** Insert the UAV-AID manuscript citation and DOI once available.
-
-> **TODO:** Add the recommended BibTeX citation block.
-
+The manuscript citation and DOI will be added here when the associated UAV-AID publication becomes available.
 
 
 ## Acknowledgements
@@ -186,11 +212,25 @@ This research was supported by the **Hellenic Foundation for Research and Innova
 
 Results presented in this work were produced using the **Aristotle University of Thessaloniki (AUTh) High Performance Computing Infrastructure and Resources**.
 
-The B-GAN airfoil parametrisation is based on the Bézier-GAN implementation of Wei Chen (IDEAL Lab, University of Maryland), trained on the UIUC airfoil database. See
-[`airfoil_bgan/THIRD_PARTY_NOTICES.md`](airfoil_bgan/THIRD_PARTY_NOTICES.md)
-for full attribution.
+The B-GAN airfoil parametrisation is based on the Bézier-GAN implementation of Wei Chen (IDEAL Lab, University of Maryland), trained on the UIUC airfoil database. See [`airfoil_bgan/THIRD_PARTY_NOTICES.md`](airfoil_bgan/THIRD_PARTY_NOTICES.md) for full attribution.
 
 
 ## Contact
 
-> **TODO:** Insert corresponding-author contact details and/or the preferred repository issue-tracker link.
+```
+Giorgos Efrem
+PhD Student
+Laboratory of Fluid Mechanics and Turbomachinery
+Mechanical Engineering Department
+Aristotle University of Thessaloniki
+egiorgosm@meng.auth.gr
+```
+
+```
+Pericles Panagiotou
+Assistant Professor
+Laboratory of Fluid Mechanics and Turbomachinery
+Mechanical Engineering Department
+Aristotle University of Thessaloniki
+email_will_be_available_soon@auth.gr
+```
