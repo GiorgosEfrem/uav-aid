@@ -43,37 +43,37 @@ print(f"\nUsing device: {DEVICE}", flush=True)
 NUM_WORKERS = 4 if torch.cuda.is_available() else 0
 EPOCHS = 100
 
-MODEL_FOLDER_PATH = Path("ml_tasks/inr/model_files")
+MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/inr/model_files")
 if os.path.exists(MODEL_FOLDER_PATH) == False:
     os.mkdir(MODEL_FOLDER_PATH)
     
-DATASETS_PATH = MODEL_FOLDER_PATH / "data_splits"
+DATASETS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits/")
 
 HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "inr_hyperparameters.json"
 with open(HYPERPARAMETERS_FILE, "r") as f:
-    hyperparams = json.load(f)
+    hp = json.load(f)
 
 PLOT_PATH = MODEL_FOLDER_PATH / "figures"
 if os.path.exists(PLOT_PATH) == False:
     os.mkdir(PLOT_PATH)
 
-POLAR_PATH = MODEL_FOLDER_PATH / "polars"
-if os.path.exists(POLAR_PATH) == False:
-    os.mkdir(POLAR_PATH)
+# POLAR_PATH = MODEL_FOLDER_PATH / "polars"
+# if os.path.exists(POLAR_PATH) == False:
+#     os.mkdir(POLAR_PATH)
 
 
 
 
 ########################################### DATA LOADING ###########################################
 print("\n1. Loading datasets...", flush=True)
-train_aero_df = pd.read_csv(os.path.join(DATASETS_PATH, "aero_train_data_70.csv"))
-train_field_df = pd.read_csv(os.path.join(DATASETS_PATH, "graph_fields_train_data_70.csv"))
+train_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_train_data_70.parquet"))
+train_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_train_data_70.parquet"))
 
-val_aero_df = pd.read_csv(os.path.join(DATASETS_PATH, "aero_val_data_20.csv"))
-val_field_df = pd.read_csv(os.path.join(DATASETS_PATH, "graph_fields_val_data_20.csv"))
+val_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_val_data_20.parquet"))
+val_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_val_data_20.parquet"))
 
-test_aero_df = pd.read_csv(os.path.join(DATASETS_PATH, "aero_test_data_10.csv"))
-test_field_df = pd.read_csv(os.path.join(DATASETS_PATH, "graph_fields_test_data_10.csv"))
+test_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_test_data_10.parquet"))
+test_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_test_data_10.parquet"))
 print("Done", flush=True)
 
 
@@ -270,13 +270,13 @@ print("Done", flush=True)
 ########################################### BUILD DATALOADERS ###########################################
 print("\n9. Creating cloud dataloaders...", flush=True)
 train_loader = DataLoader(train_dataset, 
-                          batch_size=hyperparams["batch_size"],
+                          batch_size=hp["batch_size"],
                           shuffle=True)
 val_loader = DataLoader(val_dataset,
-                        batch_size=hyperparams["batch_size"],
+                        batch_size=hp["batch_size"],
                         shuffle=False)
 test_loader = DataLoader(test_dataset,
-                        batch_size=hyperparams["batch_size"],
+                        batch_size=hp["batch_size"],
                         shuffle=False)
 print("Done", flush=True)
 
@@ -284,26 +284,27 @@ print("Done", flush=True)
 
 ################################## INITIALIZE THE MODEL ##################################
 print("\n10. Initializing the model, optimizer and scheduler...", flush=True)
-gauss_fourier_encoding_flag = True if hyperparams["gaussian_fourier_encoding"] == "true" else False
+gauss_fourier_encoding_flag = True if hp["gaussian_fourier_encoding"] == "true" else False
 
 model = WingINR(
-    node_feature_dim=len(node_features), node_target_dim=len(node_targets),
-    inr_hidden_dims=[hyperparams[f"inr_hidden_dim_{i}"] for i in range(hyperparams["inr_num_hidden_layers"])],
+    feature_dim=len(node_features), 
+    target_dim=len(node_targets),
+    inr_hidden_dims=[hp[f"inr_hidden_dim_{i}"] for i in range(hp["inr_num_hidden_layers"])],
     
     use_fourier=gauss_fourier_encoding_flag,
-    num_fourier_features=hyperparams["num_fourier_feat"] if gauss_fourier_encoding_flag else None,
-    sigmas=[hyperparams[f"sigma_{i}"] for i in range(hyperparams["num_scales"])] if gauss_fourier_encoding_flag else None,
+    num_fourier_features=hp["num_fourier_features"] if gauss_fourier_encoding_flag else None,
+    sigmas=[hp[f"sigma_{i}"] for i in range(hp["num_scales"])] if gauss_fourier_encoding_flag else None,
     
     hype_feature_dim=len(global_features),
-    hype_hidden_dims=[hyperparams[f"hype_hidden_dim_{i}"] for i in range(hyperparams["hype_num_hidden_layers"])],
-    hype_dropout=hyperparams["hype_dropout"],
+    hype_hidden_dims=[hp[f"hype_hidden_dim_{i}"] for i in range(hp["hype_num_hidden_layers"])],
+    hype_dropout=hp["hype_dropout"],
 ).to(DEVICE)
 
 
 optimizer = torch.optim.Adam(
     model.parameters(), 
-    lr=hyperparams["learning_rate"], 
-    weight_decay=hyperparams["weight_decay"]
+    lr=hp["learning_rate"], 
+    weight_decay=hp["weight_decay"]
 )
 scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
     optimizer, 
@@ -340,25 +341,25 @@ for epoch in range(1, EPOCHS + 1):
     print(f"\n=== Epoch {epoch}/{EPOCHS} ===", flush=True)
     
     # Initialize r2 accumulators
-    train_r2_acc = init_r2_acc(DEVICE, n_nodal=len(node_targets))
-    val_r2_acc = init_r2_acc(DEVICE, n_nodal=len(node_targets))
+    train_r2_acc = init_r2_acc(DEVICE, n_global=None, n_nodal=len(node_targets))
+    val_r2_acc = init_r2_acc(DEVICE, n_global=None, n_nodal=len(node_targets))
     
     # === TRAIN ===
     with torch.enable_grad():
         model.train()
         
         (train_epoch_loss,
-        train_epoch_per_target_loss) = train_inr(
+         train_epoch_per_target_loss) = train_inr(
             model=model,
             dataloader=train_loader,
             optimizer=optimizer,
             scheduler=None,
             device= DEVICE,
             is_training_enabled=True,
-            lambdas=torch.tensor([hyperparams["lambda_cp"],
-                                  hyperparams["lambda_cfx"],
-                                  hyperparams["lambda_cfy"],
-                                  hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+            lambdas=torch.tensor([hp["lambda_cp"],
+                                  hp["lambda_cfx"],
+                                  hp["lambda_cfy"],
+                                  hp["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
             collect_metrics=True,
             r2_acc=train_r2_acc
         )
@@ -368,17 +369,17 @@ for epoch in range(1, EPOCHS + 1):
     model.eval()
     
     (val_epoch_loss,
-    val_epoch_per_target_loss) = train_inr(
+     val_epoch_per_target_loss) = train_inr(
         model=model,
         dataloader=val_loader,
         optimizer=optimizer,
         scheduler=scheduler,
         device= DEVICE,
         is_training_enabled=False,
-        lambdas=torch.tensor([hyperparams["lambda_cp"],
-                              hyperparams["lambda_cfx"],
-                              hyperparams["lambda_cfy"],
-                              hyperparams["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+        lambdas=torch.tensor([hp["lambda_cp"],
+                              hp["lambda_cfx"],
+                              hp["lambda_cfy"],
+                              hp["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
         collect_metrics=True,
         r2_acc=val_r2_acc
     )
@@ -493,14 +494,14 @@ print("Saved history to:", hist_path)
 
 # LOSSES
 plot_losses(
-    train_target_losses=[history["train_loss"]["cp"], 
-                         history["train_loss"]["cf_x"], 
-                         history["train_loss"]["cf_y"], 
-                         history["train_loss"]["cf_z"]],
-    val_target_losses=[history["val_loss"]["cp"], 
-                        history["val_loss"]["cf_x"], 
-                        history["val_loss"]["cf_y"], 
-                        history["val_loss"]["cf_z"]],
+    train_losses=[history["train_loss"]["cp"], 
+                  history["train_loss"]["cf_x"], 
+                  history["train_loss"]["cf_y"], 
+                  history["train_loss"]["cf_z"]],
+    val_losses=[history["val_loss"]["cp"], 
+                history["val_loss"]["cf_x"], 
+                history["val_loss"]["cf_y"], 
+                history["val_loss"]["cf_z"]],
     target_names=["cp", "cf_x", "cf_y", "cf_z"],
     save_path=os.path.join(PLOT_PATH, "loss_history.png")
 )
@@ -508,8 +509,14 @@ plot_losses(
 
 # R2
 plot_r2_scores(
-    train_r2_scores=[history["train_r2"]["cp"], history["train_r2"]["cf_x"], history["train_r2"]["cf_y"], history["train_r2"]["cf_z"]],
-    val_r2_scores=[history["val_r2"]["cp"], history["val_r2"]["cf_x"], history["val_r2"]["cf_y"], history["val_r2"]["cf_z"]],
+    train_r2_scores=[history["train_r2"]["cp"], 
+                     history["train_r2"]["cf_x"], 
+                     history["train_r2"]["cf_y"], 
+                     history["train_r2"]["cf_z"]],
+    val_r2_scores=[history["val_r2"]["cp"], 
+                   history["val_r2"]["cf_x"], 
+                   history["val_r2"]["cf_y"], 
+                   history["val_r2"]["cf_z"]],
     target_names=["cp", "cf_x", "cf_y", "cf_z"],
     save_path=os.path.join(PLOT_PATH, "nodal_target_R2.png")
 )
@@ -519,7 +526,7 @@ plot_r2_scores(
 plot_nodal_pred_vs_truth_inr(
     model=model,
     data_loader=train_loader,
-    nodal_target_names=node_targets,
+    target_names=node_targets,
     target_scaler=node_target_scaler,
     save_path=os.path.join(PLOT_PATH, "train_nodal_pred_vs_truth.png")
 )
@@ -538,6 +545,7 @@ plot_global_pred_vs_truth_inr(
 plot_nodal_pred_vs_truth_inr(
     model=model,
     data_loader=val_loader,
+    target_names=node_targets,
     target_scaler=node_target_scaler,
     save_path=os.path.join(PLOT_PATH, "val_nodal_pred_vs_truth.png")
 )
@@ -556,6 +564,7 @@ plot_global_pred_vs_truth_inr(
 plot_nodal_pred_vs_truth_inr(
     model=model,
     data_loader=test_loader,
+    target_names=node_targets,
     target_scaler=node_target_scaler,
     save_path=os.path.join(PLOT_PATH, "test_nodal_pred_vs_truth.png")
 )

@@ -46,7 +46,8 @@ def train_gcn(model,
          per_target_loss_batch) = MSE_node_loss(
              y_pred=pred, 
              y_true=y_true,
-             weights=lambdas)
+             weights=lambdas,
+             batch_idx=batch_idx)
         
         # Backprop
         if is_training_enabled:

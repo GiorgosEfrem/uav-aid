@@ -3,7 +3,7 @@ import torch
 import numpy as np
 from collections import defaultdict
 
-from inr.inr_model import WingINR
+from inr_model import WingINR
 
 from pathlib import Path
 

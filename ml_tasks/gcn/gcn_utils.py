@@ -39,8 +39,8 @@ def infer_gcn_model(model, x_node, x_global, edge_index, batch_idx,
             x_global, x_global_mean, x_global_std,
             batch_idx)
         
-        node_pred_unsc = node_target_scaler.inverse_transform(node_pred.detach().numpy())
-        global_pred_unsc = global_pred_unsc.detach().numpy()
+        node_pred_unsc = node_target_scaler.inverse_transform(node_pred.detach().cpu().numpy())
+        global_pred_unsc = global_pred_unsc.detach().cpu().numpy()
     
     return node_pred_unsc, global_pred_unsc
 

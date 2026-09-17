@@ -38,10 +38,10 @@ def plot_nodal_pred_vs_truth_inr(
             
             batch_idx  = batch_data.batch.to(device)
             
-            pred = model(x, u, batch_idx)
+            node_pred = model(x, u, batch_idx)
             
             true.append(target_scaler.inverse_transform(y.detach().cpu().numpy()))
-            pred.append(target_scaler.inverse_transform(pred.detach().cpu().numpy()))
+            pred.append(target_scaler.inverse_transform(node_pred.detach().cpu().numpy()))
             
     # concatenate along batch dimension
     true = np.concatenate(true, axis=0)

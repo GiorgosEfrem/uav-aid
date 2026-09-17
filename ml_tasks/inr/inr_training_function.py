@@ -61,8 +61,9 @@ def train_inr(model,
         if collect_metrics and (r2_acc is not None):
             with torch.no_grad():
                 update_r2_acc(r2_acc,
-                              pred.detach(), y_true,
-                              batch_index)
+                              y_nodal_pred=pred.detach(), y_nodal_true=y_true,
+                              y_global_pred=None, y_global_true=None,
+                              batch_index=batch_index)
         
         epoch_loss += total_loss_batch.item()   #  weighted
         epoch_per_target_loss += per_target_loss_batch.detach().cpu().numpy()   # not weighted
