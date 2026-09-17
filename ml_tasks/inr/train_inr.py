@@ -27,7 +27,7 @@ from ml_tasks.common_utils import (set_seed,
                                    finalize_r2)
 
 from ml_tasks.common_plots import plot_losses, plot_r2_scores
-from inr_plots import plot_nodal_pred_vs_truth_inr, plot_global_pred_vs_truth_inr
+from inr_plots import plot_node_pred_vs_truth_inr, plot_global_pred_vs_truth_inr
 
 
 
@@ -135,7 +135,7 @@ print("Done", flush=True)
 
 
 ########################################### Clip extreme Cf outliers ###########################################
-print("\n4. Clipping extreme CFD outliers in nodal targets...")
+print("\n4. Clipping extreme CFD outliers in node targets...")
 print("Train Max Cp:", np.abs(y_train_node['cp']).max())
 print("Val Max Cp:", np.abs(y_val_node['cp']).max())
 
@@ -164,7 +164,7 @@ print("Done", flush=True)
 
 ########################################### FEATURE - TARGET SCALING ###########################################
 print("\n5. Scaling features and targets...", flush=True)
-# Nodals
+# Node
 node_feature_scaler = StandardScaler()
 X_train_node_scaled = node_feature_scaler.fit_transform(X_train_node)
 X_val_node_scaled   = node_feature_scaler.transform(X_val_node)
@@ -341,8 +341,8 @@ for epoch in range(1, EPOCHS + 1):
     print(f"\n=== Epoch {epoch}/{EPOCHS} ===", flush=True)
     
     # Initialize r2 accumulators
-    train_r2_acc = init_r2_acc(DEVICE, n_global=None, n_nodal=len(node_targets))
-    val_r2_acc = init_r2_acc(DEVICE, n_global=None, n_nodal=len(node_targets))
+    train_r2_acc = init_r2_acc(DEVICE, n_global=None, n_node=len(node_targets))
+    val_r2_acc = init_r2_acc(DEVICE, n_global=None, n_node=len(node_targets))
     
     # === TRAIN ===
     with torch.enable_grad():
@@ -518,17 +518,17 @@ plot_r2_scores(
                    history["val_r2"]["cf_y"], 
                    history["val_r2"]["cf_z"]],
     target_names=["cp", "cf_x", "cf_y", "cf_z"],
-    save_path=os.path.join(PLOT_PATH, "nodal_target_R2.png")
+    save_path=os.path.join(PLOT_PATH, "node_target_R2.png")
 )
 
 
 # PREDICTIONS VS TRUTH
-plot_nodal_pred_vs_truth_inr(
+plot_node_pred_vs_truth_inr(
     model=model,
     data_loader=train_loader,
     target_names=node_targets,
     target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "train_nodal_pred_vs_truth.png")
+    save_path=os.path.join(PLOT_PATH, "train_node_pred_vs_truth.png")
 )
 
 plot_global_pred_vs_truth_inr(
@@ -542,12 +542,12 @@ plot_global_pred_vs_truth_inr(
 )
 
 
-plot_nodal_pred_vs_truth_inr(
+plot_node_pred_vs_truth_inr(
     model=model,
     data_loader=val_loader,
     target_names=node_targets,
     target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "val_nodal_pred_vs_truth.png")
+    save_path=os.path.join(PLOT_PATH, "val_node_pred_vs_truth.png")
 )
 
 plot_global_pred_vs_truth_inr(
@@ -561,12 +561,12 @@ plot_global_pred_vs_truth_inr(
 )
 
 
-plot_nodal_pred_vs_truth_inr(
+plot_node_pred_vs_truth_inr(
     model=model,
     data_loader=test_loader,
     target_names=node_targets,
     target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "test_nodal_pred_vs_truth.png")
+    save_path=os.path.join(PLOT_PATH, "test_node_pred_vs_truth.png")
 )
 
 plot_global_pred_vs_truth_inr(

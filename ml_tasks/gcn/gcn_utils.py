@@ -124,7 +124,7 @@ def get_CLmax_gcn(
                 aoa_global_feature_indices=aoa_glob_feature_indices,
                 xg_base_scaled=xg_base.clone(),
                 g_mean=x_global_mean, g_std=x_global_std,
-                aoa_nodal_feature_indices=aoa_node_feature_indices,
+                aoa_node_feature_indices=aoa_node_feature_indices,
                 xn_base_scaled=xn_base.clone(),
                 n_mean=x_node_mean, n_std=x_node_std,
                 batch_index=None

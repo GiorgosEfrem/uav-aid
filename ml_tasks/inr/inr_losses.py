@@ -1,31 +1,23 @@
 import torch
 import torch.nn.functional as F
-
+from torch_scatter import scatter_mean
 
 
 def MSE_node_loss(y_pred: torch.Tensor, 
                   y_true: torch.Tensor,
-                  weights: torch.Tensor = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32)):
-    
-    cp_pred  = y_pred[:, 0]
-    cfx_pred = y_pred[:, 1]
-    cfy_pred = y_pred[:, 2]
-    cfz_pred = y_pred[:, 3]
-    
-    cp_true  = y_true[:, 0]
-    cfx_true = y_true[:, 1]
-    cfy_true = y_true[:, 2]
-    cfz_true = y_true[:, 3]
-        
-    loss_cp  = F.mse_loss(cp_pred, cp_true)
-    loss_cfx = F.mse_loss(cfx_pred, cfx_true)
-    loss_cfy = F.mse_loss(cfy_pred, cfy_true)
-    loss_cfz = F.mse_loss(cfz_pred, cfz_true)
+                  weights: torch.Tensor = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32),
+                  batch_idx: torch.Tensor = None):
 
-    # Per-target loss as a tensor: shape [4]
-    per_target_loss = torch.stack([loss_cp, loss_cfx, loss_cfy, loss_cfz])
+    # Squared error per node and target: [N_nodes, 4]
+    node_mse = F.mse_loss(y_pred, y_true, reduction='none')  # (B, 4)
     
-    # Total loss
+    # Mean node error independently for each cloud: [N_graphs, 4]
+    per_cloud_mse = scatter_mean(node_mse, batch_idx, dim=0)  # (N_clouds, 4)
+    
+    # Every cloud contributes equally: [4]
+    per_target_loss = per_cloud_mse.mean(dim=0)
+    
+    # Weighted sum of the four targets
     total_loss = torch.sum(per_target_loss * weights)
     
     return total_loss, per_target_loss
@@ -34,27 +26,19 @@ def MSE_node_loss(y_pred: torch.Tensor,
 
 def MAE_node_loss(y_pred: torch.Tensor,
                   y_true: torch.Tensor,
-                  weights: torch.Tensor = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32)):
+                  weights: torch.Tensor = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32),
+                  batch_idx: torch.Tensor = None):
     
-    cp_pred  = y_pred[:, 0]
-    cfx_pred = y_pred[:, 1]
-    cfy_pred = y_pred[:, 2]
-    cfz_pred = y_pred[:, 3]
+    # Absolute error per node and target: [N_nodes, 4]
+    node_mae = F.l1_loss(y_pred, y_true, reduction='none')  # (B, 4)
     
-    cp_true  = y_true[:, 0]
-    cfx_true = y_true[:, 1]
-    cfy_true = y_true[:, 2]
-    cfz_true = y_true[:, 3]
+    # Mean node error independently for each cloud: [N_graphs, 4]
+    per_cloud_mae = scatter_mean(node_mae, batch_idx, dim=0)  # (N_clouds, 4)
     
-    loss_cp  = F.l1_loss(cp_pred, cp_true)
-    loss_cfx = F.l1_loss(cfx_pred, cfx_true)
-    loss_cfy = F.l1_loss(cfy_pred, cfy_true)
-    loss_cfz = F.l1_loss(cfz_pred, cfz_true)
-
-    # Per-target loss as a tensor: shape [4]
-    per_target_loss = torch.stack([loss_cp, loss_cfx, loss_cfy, loss_cfz])
+    # Every cloud contributes equally: [4]
+    per_target_loss = per_cloud_mae.mean(dim=0)
     
-    # Total loss
+    # Weighted sum of the four targets
     total_loss = torch.sum(per_target_loss * weights)
     
     return total_loss, per_target_loss

@@ -108,7 +108,7 @@ print("Done", flush=True)
 
 
 ########################################### Clip extreme Cf outliers###########################################
-print("\n4. Clipping extreme CFD outliers in nodal targets...")
+print("\n4. Clipping extreme CFD outliers in node targets...")
 print("Train Max Cp:", np.abs(y_train_node['cp']).max())
 print("Val Max Cp:", np.abs(y_val_node['cp']).max())
 
@@ -136,7 +136,7 @@ print("Done", flush=True)
 
 ########################################### FEATURE - TARGET SCALING ###########################################
 print("\n5. Scaling features and targets...", flush=True)
-# Nodals
+# nodes
 node_feature_scaler = StandardScaler()
 X_train_node_scaled = node_feature_scaler.fit_transform(X_train_node)
 X_val_node_scaled   = node_feature_scaler.transform(X_val_node)
@@ -228,7 +228,7 @@ def objective(trial,
                 train_dataset=train_dataset, val_dataset=val_dataset):
     
     #### OPTIMIZATION CONSTANTS ####
-    LAMBDAS_NODAL = torch.tensor([1.0, 1.0, 1.0, 1.0], 
+    LAMBDAS_NODE = torch.tensor([1.0, 1.0, 1.0, 1.0], 
                                     dtype=torch.float32, 
                                     device=DEVICE)
     GAUSS_FOURIER_ENCODING_FLAG = True
@@ -345,8 +345,12 @@ def objective(trial,
         print(f"\n=== Epoch {epoch}/{EPOCHS} ===", flush=True)
         
         # Initialize r2 accumulators
-        train_r2_acc = init_r2_acc(DEVICE, n_nodal=len(node_targets))
-        val_r2_acc = init_r2_acc(DEVICE, n_nodal=len(node_targets))
+        train_r2_acc = init_r2_acc(DEVICE, 
+                                   n_node=len(node_targets), 
+                                   n_global=len(global_targets))
+        val_r2_acc = init_r2_acc(DEVICE, 
+                                 n_node=len(node_targets), 
+                                 n_global=len(global_targets))
         
         # === TRAIN ===
         with torch.enable_grad():
@@ -360,7 +364,7 @@ def objective(trial,
                 scheduler=None,
                 device= DEVICE,
                 is_training_enabled=True,
-                lambdas_nodal=LAMBDAS_NODAL,
+                lambdas_node=LAMBDAS_NODE,
                 collect_metrics=True,
                 r2_acc=train_r2_acc
             )
@@ -377,7 +381,7 @@ def objective(trial,
                 scheduler=scheduler,
                 device= DEVICE,
                 is_training_enabled=False,
-                lambdas_nodal=LAMBDAS_NODAL,
+                lambdas_node=LAMBDAS_NODE,
                 collect_metrics=True,
                 r2_acc=val_r2_acc
             )

@@ -35,20 +35,21 @@ def train_inr(model,
         if is_training_enabled:
             optimizer.zero_grad(set_to_none=True)
         
-        x_nodal = batch_data.x.to(device)
+        x_node = batch_data.x.to(device)
         x_global = batch_data.u.to(device)
         y_true = batch_data.y.to(device)
         batch_index = batch_data.batch.to(device)
         
         # ----- BASE FORWARD (data AoAs) -----
         # Forward pass
-        pred = model(x_nodal, x_global, batch_index)
+        pred = model(x_node, x_global, batch_index)
         
         (total_loss_batch, 
          per_target_loss_batch) = MSE_node_loss(
              y_pred=pred, 
              y_true=y_true,
-             weights=lambdas)
+             weights=lambdas,
+             batch_idx=batch_index)
         
         # Backprop
         if is_training_enabled:
@@ -61,7 +62,7 @@ def train_inr(model,
         if collect_metrics and (r2_acc is not None):
             with torch.no_grad():
                 update_r2_acc(r2_acc,
-                              y_nodal_pred=pred.detach(), y_nodal_true=y_true,
+                              y_node_pred=pred.detach(), y_node_true=y_true,
                               y_global_pred=None, y_global_true=None,
                               batch_index=batch_index)
         

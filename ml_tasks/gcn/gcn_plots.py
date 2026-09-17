@@ -16,7 +16,7 @@ configure_matplotlib()
 
 
 
-def plot_nodal_pred_vs_truth_gcn(
+def plot_node_pred_vs_truth_gcn(
     model,
     data_loader,
     target_names,
@@ -46,7 +46,7 @@ def plot_nodal_pred_vs_truth_gcn(
     true = np.concatenate(true, axis=0)
     pred = np.concatenate(pred, axis=0)
     
-    # Nodal targets pred vs truth plots
+    # node targets pred vs truth plots
     num_targets = len(target_names)
     fig, axes = plt.subplots(
         1,

@@ -163,7 +163,7 @@ if __name__ == "__main__":
     print("Train Max Cf_z:", np.abs(y_train_node['cf_z']).max())
     print("Val Max Cf_z:", np.abs(y_val_node['cf_z']).max())
     
-    print("Clipping extreme CFD outliers in nodal targets...")
+    print("Clipping extreme CFD outliers in node targets...")
     for col in ['cp', 'cf_x', 'cf_y', 'cf_z']:
         # Find the 99.9th percentile of the absolute values to use as a safe physical limit
         limit = np.percentile(np.abs(y_train_node[col]), 99.9)
@@ -179,7 +179,7 @@ if __name__ == "__main__":
     
     ########################################### FEATURE - TARGET SCALING ###########################################
     print("\n3. Scaling features and targets...", flush=True)
-    #### Nodals ####
+    #### nodes ####
     node_feature_scaler = StandardScaler()
     X_train_node_scaled = node_feature_scaler.fit_transform(X_train_node)
     X_val_node_scaled   = node_feature_scaler.transform(X_val_node)
@@ -276,7 +276,7 @@ if __name__ == "__main__":
         loss_mode = None
         loss_kappa = 0.0
         LAMBDAS_GLOBAL = torch.tensor([1.0, 1.0, 1.0], dtype=torch.float32, device=DEVICE)
-        LAMBDAS_NODAL = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32, device=DEVICE)
+        LAMBDAS_node = torch.tensor([1.0, 1.0, 1.0, 1.0], dtype=torch.float32, device=DEVICE)
         LAMBDA_CL_SOFT = 0.0
         
         #### OPTIMIZATION PARAMETERS ####
@@ -383,10 +383,10 @@ if __name__ == "__main__":
             # Initialize r2 accumulators
             train_r2_acc = init_r2_acc(DEVICE, 
                                     n_global=len(global_targets),
-                                    n_nodal=len(node_targets))
+                                    n_node=len(node_targets))
             val_r2_acc = init_r2_acc(DEVICE,
                                     n_global=len(global_targets),
-                                    n_nodal=len(node_targets))
+                                    n_node=len(node_targets))
             
             # === TRAIN ===
             with torch.enable_grad():
@@ -396,7 +396,7 @@ if __name__ == "__main__":
                 train_epoch_node_data_loss, 
                 train_epoch_global_data_loss,  
                 train_epoch_soft_cl_loss,
-                train_epoch_per_nodal_target_loss,
+                train_epoch_per_node_target_loss,
                 train_epoch_per_global_target_loss) = train_gcn(
                     model=model,
                     dataloader=train_loader,
@@ -404,7 +404,7 @@ if __name__ == "__main__":
                     scheduler=None,
                     device= DEVICE,
                     is_training_enabled=True,
-                    lambdas_nodal=LAMBDAS_NODAL, lambdas_global=LAMBDAS_GLOBAL, lambda_cl_soft=LAMBDA_CL_SOFT,
+                    lambdas_node=LAMBDAS_node, lambdas_global=LAMBDAS_GLOBAL, lambda_cl_soft=LAMBDA_CL_SOFT,
                     loss_mode=loss_mode,
                     loss_kappa=loss_kappa,
                     x_node_mean=x_node_mean, x_node_std=x_node_std,
@@ -423,7 +423,7 @@ if __name__ == "__main__":
                 val_epoch_node_data_loss, 
                 val_epoch_global_data_loss,  
                 val_epoch_soft_cl_loss,
-                val_epoch_per_nodal_target_loss,
+                val_epoch_per_node_target_loss,
                 val_epoch_per_global_target_loss) = train_gcn(
                     model=model,
                     dataloader=val_loader,
@@ -431,7 +431,7 @@ if __name__ == "__main__":
                     scheduler=scheduler,
                     device= DEVICE,
                     is_training_enabled=False,
-                    lambdas_nodal=LAMBDAS_NODAL, lambdas_global=LAMBDAS_GLOBAL, lambda_cl_soft=LAMBDA_CL_SOFT,
+                    lambdas_node=LAMBDAS_node, lambdas_global=LAMBDAS_GLOBAL, lambda_cl_soft=LAMBDA_CL_SOFT,
                     loss_mode=loss_mode,
                     loss_kappa=loss_kappa,
                     x_node_mean=x_node_mean, x_node_std=x_node_std,
@@ -486,10 +486,10 @@ if __name__ == "__main__":
                 best_metrics["mse_train_CL"] = train_epoch_per_global_target_loss[0]
                 best_metrics["mse_train_CD"] = train_epoch_per_global_target_loss[1]
                 best_metrics["mse_train_CM"] = train_epoch_per_global_target_loss[2]
-                best_metrics["mse_train_cp"]  =  train_epoch_per_nodal_target_loss[0]
-                best_metrics["mse_train_cf_x"] = train_epoch_per_nodal_target_loss[1]
-                best_metrics["mse_train_cf_y"] = train_epoch_per_nodal_target_loss[2]
-                best_metrics["mse_train_cf_z"] = train_epoch_per_nodal_target_loss[3]
+                best_metrics["mse_train_cp"]  =  train_epoch_per_node_target_loss[0]
+                best_metrics["mse_train_cf_x"] = train_epoch_per_node_target_loss[1]
+                best_metrics["mse_train_cf_y"] = train_epoch_per_node_target_loss[2]
+                best_metrics["mse_train_cf_z"] = train_epoch_per_node_target_loss[3]
                 
                 best_metrics["r2_train_CL"] = r2_train['global']['CL']
                 best_metrics["r2_train_CD"] = r2_train['global']['CD']
@@ -505,10 +505,10 @@ if __name__ == "__main__":
                 best_metrics["mse_val_CL"] = val_epoch_per_global_target_loss[0]
                 best_metrics["mse_val_CD"] = val_epoch_per_global_target_loss[1]
                 best_metrics["mse_val_CM"] = val_epoch_per_global_target_loss[2]
-                best_metrics["mse_val_cp"]  =  val_epoch_per_nodal_target_loss[0]
-                best_metrics["mse_val_cf_x"] = val_epoch_per_nodal_target_loss[1]
-                best_metrics["mse_val_cf_y"] = val_epoch_per_nodal_target_loss[2]
-                best_metrics["mse_val_cf_z"] = val_epoch_per_nodal_target_loss[3]
+                best_metrics["mse_val_cp"]  =  val_epoch_per_node_target_loss[0]
+                best_metrics["mse_val_cf_x"] = val_epoch_per_node_target_loss[1]
+                best_metrics["mse_val_cf_y"] = val_epoch_per_node_target_loss[2]
+                best_metrics["mse_val_cf_z"] = val_epoch_per_node_target_loss[3]
                 
                 best_metrics["r2_val_CL"] = r2_val['global']['CL']
                 best_metrics["r2_val_CD"] = r2_val['global']['CD']

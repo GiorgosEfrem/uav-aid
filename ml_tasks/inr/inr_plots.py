@@ -17,7 +17,7 @@ configure_matplotlib()
 
 
 
-def plot_nodal_pred_vs_truth_inr(
+def plot_node_pred_vs_truth_inr(
     model,
     data_loader,
     target_names,
@@ -47,7 +47,7 @@ def plot_nodal_pred_vs_truth_inr(
     true = np.concatenate(true, axis=0)
     pred = np.concatenate(pred, axis=0)
     
-    # Nodal targets pred vs truth plots
+    # node targets pred vs truth plots
     num_targets = len(target_names)
     fig, axes = plt.subplots(
         1,

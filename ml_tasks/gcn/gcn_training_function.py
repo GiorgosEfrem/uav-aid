@@ -32,7 +32,7 @@ def train_gcn(model,
         if is_training_enabled:
             optimizer.zero_grad(set_to_none=True)
         
-        x_nodal = batch_data.x.to(device)
+        x_node = batch_data.x.to(device)
         x_global = batch_data.u.to(device)
         y_true = batch_data.y.to(device)
         edge_index = batch_data.edge_index.to(device)
@@ -40,7 +40,7 @@ def train_gcn(model,
         
         # ----- BASE FORWARD (data AoAs) -----
         # Forward pass
-        pred = model(x_nodal, x_global, edge_index, batch_idx)
+        pred = model(x_node, x_global, edge_index, batch_idx)
         
         (total_loss_batch, 
          per_target_loss_batch) = MSE_node_loss(
@@ -61,7 +61,7 @@ def train_gcn(model,
             with torch.no_grad():
                 update_r2_acc(r2_acc,
                               y_global_pred=None, y_global_true=None,
-                              y_nodal_pred=pred.detach(), y_nodal_true=y_true,
+                              y_node_pred=pred.detach(), y_node_true=y_true,
                               batch_index=batch_idx)
         
         epoch_loss += total_loss_batch.item()   #  weighted

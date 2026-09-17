@@ -95,13 +95,13 @@ class Wing_GCN_FiLM(nn.Module):
     
     
     def forward(self, 
-                x_nodal: torch.Tensor, 
+                x_node: torch.Tensor, 
                 x_hype: torch.Tensor, 
                 edge_index: torch.Tensor, 
                 batch_idx: torch.Tensor):
         
-        # Encode nodal and global features
-        x = self.node_encoder(x_nodal)
+        # Encode node and global features
+        x = self.node_encoder(x_node)
         hype_encoded_features = self.hype_trunk(x_hype)
         
         for gcn, hype_head in zip(self.gnn_layers, self.hype_heads):

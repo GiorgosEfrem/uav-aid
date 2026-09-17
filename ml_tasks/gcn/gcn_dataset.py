@@ -48,6 +48,14 @@ class WingGCNDataSet(InMemoryDataset):
             # === Edge index from topology ===
             edge_index = self._build_edge_index(df_fields_sub)
             
+            # Although the mesh is undirected, force undirected edges (mirror edges)
+            edge_index = to_undirected(edge_index, num_nodes=len(node_idx))
+            
+            # No need to add self-loops here, as GCNConv will handle it internally.
+            
+            # Sanity check for exact duplicate edges. (deduplicate exact (i→j) repeats, it does not remove mirrored edges)
+            edge_index, _ = coalesce(edge_index, edge_attr=None, num_nodes=len(node_idx))
+            
             # === Construct the Data object ===
             data = Data(
                 x=self.X_node[node_idx].clone().detach(),  # (x_hat, y_hat, z_hat), (nx, ny, nz), area_hat, Un, AoA_eff

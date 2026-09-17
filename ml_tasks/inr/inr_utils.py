@@ -18,21 +18,21 @@ from ml_tasks.common_utils import encode_aoa_scaled, integrate_fields
 # --------------------------- INFER MODEL ------------------------ #
 ####################################################################
 @torch.inference_mode()
-def infer_inr_model(model, x_nodal, x_global, batch_idx, 
+def infer_inr_model(model, x_node, x_global, batch_idx, 
                     node_feature_scaler, node_target_scaler,
                     global_feature_scaler):
     
-    x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=x_nodal.device)
-    x_node_std  = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=x_nodal.device)
-    y_node_mean = torch.tensor(node_target_scaler.mean_, dtype=torch.float32, device=x_nodal.device)
-    y_node_std  = torch.tensor(node_target_scaler.scale_, dtype=torch.float32, device=x_nodal.device)
-    x_global_mean = torch.tensor(global_feature_scaler.mean_, dtype=torch.float32, device=x_nodal.device)
-    x_global_std  = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=x_nodal.device)
+    x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
+    x_node_std  = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
+    y_node_mean = torch.tensor(node_target_scaler.mean_, dtype=torch.float32, device=x_node.device)
+    y_node_std  = torch.tensor(node_target_scaler.scale_, dtype=torch.float32, device=x_node.device)
+    x_global_mean = torch.tensor(global_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
+    x_global_std  = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
     
     with torch.no_grad():
-        node_pred = model(x_nodal, x_global, batch_idx)
+        node_pred = model(x_node, x_global, batch_idx)
         
-        global_pred_unsc = integrate_fields(x_nodal, x_node_mean, x_node_std,
+        global_pred_unsc = integrate_fields(x_node, x_node_mean, x_node_std,
                                             node_pred, y_node_mean, y_node_std,
                                             x_global, x_global_mean, x_global_std,
                                             batch_idx)
@@ -121,7 +121,7 @@ def get_CLmax_inr(
                 aoa_global_feature_indices=aoa_glob_feature_indices,
                 xg_base_scaled=xg_base.clone(),
                 g_mean=x_global_mean, g_std=x_global_std,
-                aoa_nodal_feature_indices=aoa_node_feature_indices,
+                aoa_node_feature_indices=aoa_node_feature_indices,
                 xn_base_scaled=xn_base.clone(),
                 n_mean=x_node_mean, n_std=x_node_std,
                 batch_index=None
@@ -129,7 +129,7 @@ def get_CLmax_inr(
             
             _, global_pred = infer_inr_model(
                 model,
-                x_nodal=xn_mod, x_global=xg_mod, batch_idx=batch_idx,
+                x_node=xn_mod, x_global=xg_mod, batch_idx=batch_idx,
                 node_feature_scaler=node_feature_scaler,
                 node_target_scaler=node_target_scaler,
                 global_feature_scaler=global_feature_scaler

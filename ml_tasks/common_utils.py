@@ -22,24 +22,24 @@ def to_float(x):
 ####################################################################
 # --------------------------- COMPUTE R2 ------------------------- #
 ####################################################################
-def init_r2_acc(device, n_global=3, n_nodal=4):
+def init_r2_acc(device, n_node=4, n_global=3):
     
-    if isinstance(n_nodal, int) and n_global is None:
+    if isinstance(n_node, int) and n_global is None:
         acc = {
         "node_micro": {
-            "n": torch.zeros(n_nodal, device=device),
-            "sum_y": torch.zeros(n_nodal, device=device),
-            "sum_y2": torch.zeros(n_nodal, device=device),
-            "sum_yhat2": torch.zeros(n_nodal, device=device),
-            "sum_y_yhat": torch.zeros(n_nodal, device=device),
+            "n": torch.zeros(n_node, device=device),
+            "sum_y": torch.zeros(n_node, device=device),
+            "sum_y2": torch.zeros(n_node, device=device),
+            "sum_yhat2": torch.zeros(n_node, device=device),
+            "sum_y_yhat": torch.zeros(n_node, device=device),
             },
         "node_macro": {
-            "sum_r2": torch.zeros(n_nodal, device=device),
+            "sum_r2": torch.zeros(n_node, device=device),
             "count": torch.zeros(1, device=device),
             } 
         }
         
-    elif isinstance(n_global, int) and n_nodal is None:
+    elif isinstance(n_global, int) and n_node is None:
         acc = {
         "global": {
             "n": torch.zeros(1, device=device),
@@ -50,7 +50,7 @@ def init_r2_acc(device, n_global=3, n_nodal=4):
             },
         }
         
-    elif isinstance(n_global, int) and isinstance(n_nodal, int):
+    elif isinstance(n_global, int) and isinstance(n_node, int):
         acc = {
             "global": {
                 "n": torch.zeros(1, device=device),
@@ -60,28 +60,28 @@ def init_r2_acc(device, n_global=3, n_nodal=4):
                 "sum_y_yhat": torch.zeros(n_global, device=device),
                 },
             "node_micro": {
-                "n": torch.zeros(n_nodal, device=device),
-                "sum_y": torch.zeros(n_nodal, device=device),
-                "sum_y2": torch.zeros(n_nodal, device=device),
-                "sum_yhat2": torch.zeros(n_nodal, device=device),
-                "sum_y_yhat": torch.zeros(n_nodal, device=device),
+                "n": torch.zeros(n_node, device=device),
+                "sum_y": torch.zeros(n_node, device=device),
+                "sum_y2": torch.zeros(n_node, device=device),
+                "sum_yhat2": torch.zeros(n_node, device=device),
+                "sum_y_yhat": torch.zeros(n_node, device=device),
                 },
             "node_macro": {
-                "sum_r2": torch.zeros(n_nodal, device=device),
+                "sum_r2": torch.zeros(n_node, device=device),
                 "count": torch.zeros(1, device=device),
                 } 
             }
     
     else:
-        raise ValueError("n_global and n_nodal must be integers or None.")
+        raise ValueError("n_global and n_node must be integers or None.")
     
     return acc
 
 
 @torch.no_grad()
 def update_r2_acc(acc, 
+                  y_node_pred, y_node_true,
                   y_global_pred, y_global_true, 
-                  y_nodal_pred, y_nodal_true,
                   batch_index):
     
     if (acc.get("global") is not None) and (y_global_true is not None) and (y_global_pred is not None):    
@@ -93,10 +93,10 @@ def update_r2_acc(acc,
         acc["global"]["sum_y_yhat"] += (y_global_true * y_global_pred).sum(dim=0)
         
     # Node micro
-    if (acc.get("node_micro") is not None) and (y_nodal_true is not None) and (y_nodal_pred is not None):
+    if (acc.get("node_micro") is not None) and (y_node_true is not None) and (y_node_pred is not None):
         for j in (0, 1, 2, 3):
-            y = y_nodal_true[:, j]
-            yhat = y_nodal_pred[:, j]
+            y = y_node_true[:, j]
+            yhat = y_node_pred[:, j]
             
             acc["node_micro"]["n"][j] += y.numel()
             acc["node_micro"]["sum_y"][j] += y.sum()
@@ -110,8 +110,8 @@ def update_r2_acc(acc,
         
         per_head_r2_list = []
         for j in (0, 1, 2, 3):
-            y = y_nodal_true[:, j]
-            yhat = y_nodal_pred[:, j]
+            y = y_node_true[:, j]
+            yhat = y_node_pred[:, j]
             
             sum_y = scatter_add(y, batch_index, dim=0, dim_size=G)
             sum_y2 = scatter_add(y * y, batch_index, dim=0, dim_size=G)
@@ -174,36 +174,36 @@ def finalize_r2(acc):
 # ------------------- GEOMETRIC LEARNING UTILS ------------------- #
 ####################################################################
 
-# ENCODE AoA FEATURES IN BOTH NODAL AND GLOBAL FEATURE VECTORS
+# ENCODE AoA FEATURES IN BOTH node AND GLOBAL FEATURE VECTORS
 def encode_aoa_scaled(
     aoa_deg: torch.Tensor,
     aoa_global_feature_indices: dict,
     xg_base_scaled: torch.Tensor,
     g_mean: torch.Tensor, g_std: torch.Tensor,
-    aoa_nodal_feature_indices: dict,
+    aoa_node_feature_indices: dict,
     xn_base_scaled: torch.Tensor,
     n_mean: torch.Tensor, n_std: torch.Tensor,
     batch_index: torch.Tensor = None):
     
     """
-    Update AoA-related *global* encodings and AoA-dependent *nodal* features (Un, alpha_eff)
+    Update AoA-related *global* encodings and AoA-dependent *node* features (Un, alpha_eff)
     in the *scaled* feature spaces.
 
     Parameters
     ----------
     aoa_deg          : [B] tensor of AoA in degrees, one per graph in batch.
     xg_base_scaled   : [B, Fg] global features (already scaled).
-    idx_*            : integer indices of AoA-related global features and nodal Un/alpha_eff.
+    idx_*            : integer indices of AoA-related global features and node Un/alpha_eff.
     g_mean, g_std    : [Fg] tensors with global feature scaling statistics.
-    xn_base_scaled   : [N, Fn] nodal features (already scaled) for concatenated graphs.
-    n_mean, n_std    : [Fn] tensors with nodal feature scaling statistics.
+    xn_base_scaled   : [N, Fn] node features (already scaled) for concatenated graphs.
+    n_mean, n_std    : [Fn] tensors with node feature scaling statistics.
     batch_index      : [N] tensor with graph index per node; if None, assumes a single
                        graph and broadcasts a single AoA to all nodes.
 
     Returns
     -------
     xg : [B, Fg] updated global features (scaled).
-    xn : [N, Fn] updated nodal features (scaled).
+    xn : [N, Fn] updated node features (scaled).
     """
     
     idx_AoA     = aoa_global_feature_indices["AoA"]
@@ -236,9 +236,9 @@ def encode_aoa_scaled(
     xg[:, idx_sinAoA2]    = (sinAoA2_u - g_mean[idx_sinAoA2])    / g_std[idx_sinAoA2]
     xg[:, idx_cosAoA2]    = (cosAoA2_u - g_mean[idx_cosAoA2])    / g_std[idx_cosAoA2]
     
-    # --------- Nodal features (Un, alpha_eff) ----------
-    idx_alpha_eff = aoa_nodal_feature_indices["alpha_eff"]
-    idx_Un        = aoa_nodal_feature_indices["Un"]
+    # --------- node features (Un, alpha_eff) ----------
+    idx_alpha_eff = aoa_node_feature_indices["alpha_eff"]
+    idx_Un        = aoa_node_feature_indices["Un"]
     
     xn = xn_base_scaled.clone()
     if xn.size(dim=1) == 9:
@@ -280,19 +280,19 @@ def encode_aoa_scaled(
 
 
 # INTEGRATE PRESSURE AND SHEAR STRESS INTO LIFT, DRAG AND PITCHING MOMENT
-def integrate_fields(x_nodal, x_node_mean, x_node_std,
-                     y_nodal, y_node_mean, y_node_std,
+def integrate_fields(x_node, x_node_mean, x_node_std,
+                     y_node, y_node_mean, y_node_std,
                      x_global, x_global_mean, x_global_std,
                      batch_index):
     
-    x_nodal_unsc = (x_nodal * x_node_std) + x_node_mean
-    y_nodal_unsc = (y_nodal * y_node_std) + y_node_mean
+    x_node_unsc = (x_node * x_node_std) + x_node_mean
+    y_node_unsc = (y_node * y_node_std) + y_node_mean
     x_global_unsc = (x_global * x_global_std) + x_global_mean
     
     
-    coords_hat = x_nodal_unsc[:, 0:3]
-    normals = x_nodal_unsc[:, 3:6]
-    local_area_hat = x_nodal_unsc[:, 6:7]
+    coords_hat = x_node_unsc[:, 0:3]
+    normals = x_node_unsc[:, 3:6]
+    local_area_hat = x_node_unsc[:, 6:7]
     
     # check if indices are valid
     max_idx = batch_index.max().item()
@@ -310,8 +310,8 @@ def integrate_fields(x_nodal, x_node_mean, x_node_std,
     
     local_area = local_area_hat * c_ref_node**2
     
-    cp  = y_nodal_unsc[:, 0:1]     # [N, 1]
-    cf_vec = y_nodal_unsc[:, 1:4]  # [N, 3] (cfx, cfy, cfz)
+    cp  = y_node_unsc[:, 0:1]     # [N, 1]
+    cf_vec = y_node_unsc[:, 1:4]  # [N, 3] (cfx, cfy, cfz)
     
     # 3. Compute Body Frame Force Coefficients (dCF = Force / (q * Sref))
     # Pressure acts against the normal
@@ -319,13 +319,13 @@ def integrate_fields(x_nodal, x_node_mean, x_node_std,
     
     # Sum forces per graph
     num_graphs = x_global_unsc.shape[0]
-    CF_total = torch.zeros(num_graphs, 3, device=x_nodal.device, dtype=x_nodal.dtype)
+    CF_total = torch.zeros(num_graphs, 3, device=x_node.device, dtype=x_node.dtype)
     CF_total.index_add_(0, batch_index, dCF_body)
     
     # Differential moment coefficient contribution
     dcm = torch.cross(coords_hat, dCF_body, dim=1)  # [N, 3]
     
-    CMy = torch.zeros(num_graphs, device=x_nodal.device, dtype=x_nodal.dtype)
+    CMy = torch.zeros(num_graphs, device=x_node.device, dtype=x_node.dtype)
     CMy.index_add_(0, batch_index, dcm[:, 1])
     
     # AoA per graph for body->wind transformation
