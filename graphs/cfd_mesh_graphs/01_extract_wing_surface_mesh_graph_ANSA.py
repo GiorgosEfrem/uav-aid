@@ -252,7 +252,7 @@ if __name__ == "__main__":
     from pathlib import Path
     
     # Add repository root to Python path
-    REPO_ROOT = Path(__file__).resolve().parents[1]
+    REPO_ROOT = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(REPO_ROOT))
     
     from scripts.utils import get_id_path_pairs_from
@@ -260,7 +260,6 @@ if __name__ == "__main__":
     
     DATASET_DIRECTORY = Path("path to public_100_wings")
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
-    print(id_path_pairs)
     
     PIDs = {
         1: "wing",
