@@ -775,7 +775,7 @@ def plot_graph_size_slices(
 
 if __name__ == "__main__":
     
-    ID = 1    
+    ID = 3457
     results_path = Path(f"graphs/custom_graphs_and_mapping/grid_study/wing_{ID}")
     
     results_df = pd.read_csv(results_path / "graph_resolution_study_results.csv")

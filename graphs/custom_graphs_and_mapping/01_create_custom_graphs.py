@@ -209,7 +209,7 @@ def get_graph_from_gmsh(msh_file_path, output_csv_file=None):
 
 if __name__ == "__main__":
     
-    DATASET_DIRECTORY = Path("path to public_100_wings")
+    DATASET_DIRECTORY = Path("Z://public_100_wings")
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
     
     for ID, path in id_path_pairs:
@@ -240,7 +240,7 @@ if __name__ == "__main__":
             vsp_wing_geom, 
             power=1.01, 
             tess_w=110, 
-            tess_u_per_m=40,
+            tess_u_per_m=40, 
             le_clustering=0.075, 
             te_clustering=0.15, 
             in_cluster=0.4, 

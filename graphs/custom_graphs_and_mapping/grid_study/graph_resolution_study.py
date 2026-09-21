@@ -269,8 +269,8 @@ if __name__ == "__main__":
     TESSELLATION_U_GRID = [20, 25, 30, 35, 40, 45,  50,  60 ]
     kappa = 3
     
-    DATASET_PATH = Path("C:/Users/User/Documents/SynologyDrive/INDIANA_data/public_100_wings")
-    
+    DATASET_PATH = Path("Z://public_100_wings")
+        
     ID = 3457
     folder_path = DATASET_PATH / f"wing_{ID}"
     

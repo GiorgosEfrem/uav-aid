@@ -40,7 +40,7 @@ def nearest_neighbor_mapping(
 if __name__ == "__main__":
     
     
-    DATASET_DIRECTORY = Path("path to public_100_wings")
+    DATASET_DIRECTORY = Path("Z://public_100_wings")
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
     
     
@@ -48,7 +48,7 @@ if __name__ == "__main__":
         
         print(f"\nProcessing Wing ID: {ID} at path: {path}", flush=True)
         folder_path = DATASET_DIRECTORY / f"wing_{ID}"
-    
+
         CUSTOM_GRAPH_FILE = folder_path / f"custom_graph_{ID}.csv"
         XML_FILE = folder_path / f"wing_{ID}.xml"
         
