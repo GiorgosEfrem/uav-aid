@@ -72,9 +72,6 @@ if __name__ == "__main__":
         #### NEAREST NEIGHBOR MAPPING ####
         kappa = 3
         
-        # Initialize list to hold Dataframes for each AoA
-        wing_graph_field_map_df = []
-        
         # Iterate over every AoA to create maps
         for aoa in aoas:
             

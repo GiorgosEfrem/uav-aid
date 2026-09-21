@@ -17,13 +17,11 @@ from scripts.xml_summary import read_xml_file
 
 
 
-
-def tesselation(span, p=1.02):
+def __tesselation(span, p=1.02, tess_u_per_m=25):
     XSec_Num_U = []
     
     # This is our "Target" for a 1m wing
-    target_n_at_1m = 25.0
-    base_size_factor = 1.0 / target_n_at_1m  # 0.05
+    base_size_factor = 1.0 / tess_u_per_m  # 0.05
     
     for i, b in enumerate(span):
         # We modify the size factor based on the span.
@@ -42,7 +40,8 @@ def tesselation(span, p=1.02):
 def modify_wing_geometry_rep(
     vsp_wing_geom,
     power=1.01, 
-    tess_w=50,
+    tess_w=50, 
+    tess_u_per_m=25,
     le_clustering=0.075, 
     te_clustering=0.15,
     in_cluster=0.4,
@@ -62,8 +61,6 @@ def modify_wing_geometry_rep(
         te_clustering
     )
     
-    # tess_w = int(mt.ceil(self.MAC_BWB() / size_factor_w))
-    # tess_w = int(mt.ceil(self.chords[-1] / size_factor_w))
     vsp.SetParmValUpdate(
         vsp_wing_geom, 
         "Tess_W", 
@@ -71,7 +68,7 @@ def modify_wing_geometry_rep(
         tess_w
     ) 
     
-    XSec_Num_U = tesselation(span, p=power)
+    XSec_Num_U = __tesselation(span, power, tess_u_per_m)
     
     for i in range(0, 2):
         vsp.SetParmValUpdate(
@@ -242,7 +239,8 @@ if __name__ == "__main__":
         vsp_wing_geom = modify_wing_geometry_rep(
             vsp_wing_geom, 
             power=1.01, 
-            tess_w=50, 
+            tess_w=110, 
+            tess_u_per_m=40,
             le_clustering=0.075, 
             te_clustering=0.15, 
             in_cluster=0.4, 
@@ -262,4 +260,4 @@ if __name__ == "__main__":
         
         print("Nodes:", nodes.shape)      # (N, 3)
         print("Edges:", edges.shape)      # (2, E)
-        print("Normals:", normals.shape)      # (2, E)
+        print("Normals:", normals.shape)      # (N, 3)
