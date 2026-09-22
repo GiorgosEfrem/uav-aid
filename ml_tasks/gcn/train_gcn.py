@@ -368,24 +368,24 @@ for epoch in range(1, EPOCHS + 1):
     
     
     # === VALIDATION ===
-    model.eval()
-    
-    (val_epoch_loss,
-     val_epoch_per_target_loss) = train_gcn(
-        model=model,
-        dataloader=val_loader,
-        optimizer=optimizer,
-        scheduler=scheduler,
-        device=DEVICE,
-        is_training_enabled=False,
-        lambdas=torch.tensor([hp["lambda_cp"],
-                              hp["lambda_cfx"],
-                              hp["lambda_cfy"],
-                              hp["lambda_cfz"]], dtype=torch.float32),
-        collect_metrics=True,
-        r2_acc=val_r2_acc
-    )
-    
+    with torch.no_grad():
+        model.eval()
+        (val_epoch_loss,
+         val_epoch_per_target_loss) = train_gcn(
+            model=model,
+            dataloader=val_loader,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            device=DEVICE,
+            is_training_enabled=False,
+            lambdas=torch.tensor([hp["lambda_cp"],
+                                hp["lambda_cfx"],
+                                hp["lambda_cfy"],
+                                hp["lambda_cfz"]], dtype=torch.float32),
+            collect_metrics=True,
+            r2_acc=val_r2_acc
+        )
+        
     # Finalize R2 per epoch
     r2_train = finalize_r2(train_r2_acc)
     r2_val = finalize_r2(val_r2_acc)
@@ -492,93 +492,95 @@ print("Saved history to:", hist_path)
 
 
 ################################## PLOTS ##################################
-
-# LOSSES
-plot_losses(
-    train_losses=[history["train_loss"]["cp"], 
-                  history["train_loss"]["cf_x"], 
-                  history["train_loss"]["cf_y"], 
-                  history["train_loss"]["cf_z"]],
-    val_losses=[history["val_loss"]["cp"], 
-                history["val_loss"]["cf_x"], 
-                history["val_loss"]["cf_y"], 
-                history["val_loss"]["cf_z"]],
-    target_names=["cp", "cf_x", "cf_y", "cf_z"],
-    save_path=os.path.join(PLOT_PATH, "loss_history.png")
-)
-
-
-# R2
-plot_r2_scores(
-    train_r2_scores=[history["train_r2"]["cp"], 
-                     history["train_r2"]["cf_x"], 
-                     history["train_r2"]["cf_y"], 
-                     history["train_r2"]["cf_z"]],
-    val_r2_scores=[history["val_r2"]["cp"], 
-                   history["val_r2"]["cf_x"], 
-                   history["val_r2"]["cf_y"], 
-                   history["val_r2"]["cf_z"]],
-    target_names=["cp", "cf_x", "cf_y", "cf_z"],
-    save_path=os.path.join(PLOT_PATH, "node_target_R2.png")
-)
+model.load_state_dict(best_model_state)
+model.eval()
+with torch.no_grad():
+    # LOSSES
+    plot_losses(
+        train_losses=[history["train_loss"]["cp"], 
+                    history["train_loss"]["cf_x"], 
+                    history["train_loss"]["cf_y"], 
+                    history["train_loss"]["cf_z"]],
+        val_losses=[history["val_loss"]["cp"], 
+                    history["val_loss"]["cf_x"], 
+                    history["val_loss"]["cf_y"], 
+                    history["val_loss"]["cf_z"]],
+        target_names=["cp", "cf_x", "cf_y", "cf_z"],
+        save_path=os.path.join(PLOT_PATH, "loss_history.png")
+    )
 
 
-
-# PREDICTIONS VS TRUTH
-plot_node_pred_vs_truth_gcn(
-    model=model,
-    data_loader=train_loader,
-    target_names=node_targets,
-    target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "train_node_pred_vs_truth.png")
-)
-
-plot_global_pred_vs_truth_gcn(
-    model=model,
-    data_loader=train_loader,
-    global_target_names=global_targets,
-    node_feature_scaler=node_feature_scaler,
-    node_target_scaler=node_target_scaler,
-    global_feature_scaler=global_feature_scaler,
-    save_path=os.path.join(PLOT_PATH, "train_global_pred_vs_truth.png")
-)
+    # R2
+    plot_r2_scores(
+        train_r2_scores=[history["train_r2"]["cp"], 
+                        history["train_r2"]["cf_x"], 
+                        history["train_r2"]["cf_y"], 
+                        history["train_r2"]["cf_z"]],
+        val_r2_scores=[history["val_r2"]["cp"], 
+                    history["val_r2"]["cf_x"], 
+                    history["val_r2"]["cf_y"], 
+                    history["val_r2"]["cf_z"]],
+        target_names=["cp", "cf_x", "cf_y", "cf_z"],
+        save_path=os.path.join(PLOT_PATH, "node_target_R2.png")
+    )
 
 
 
-plot_node_pred_vs_truth_gcn(
-    model=model,
-    data_loader=val_loader,
-    target_names=node_targets,
-    target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "val_node_pred_vs_truth.png")
-)
+    # PREDICTIONS VS TRUTH
+    plot_node_pred_vs_truth_gcn(
+        model=model,
+        data_loader=train_loader,
+        target_names=node_targets,
+        target_scaler=node_target_scaler,
+        save_path=os.path.join(PLOT_PATH, "train_node_pred_vs_truth.png")
+    )
 
-plot_global_pred_vs_truth_gcn(
-    model=model,
-    data_loader=val_loader,
-    global_target_names=global_targets,
-    node_feature_scaler=node_feature_scaler,
-    node_target_scaler=node_target_scaler,
-    global_feature_scaler=global_feature_scaler,
-    save_path=os.path.join(PLOT_PATH, "val_global_pred_vs_truth.png")
-)
+    plot_global_pred_vs_truth_gcn(
+        model=model,
+        data_loader=train_loader,
+        global_target_names=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        save_path=os.path.join(PLOT_PATH, "train_global_pred_vs_truth.png")
+    )
 
 
 
-plot_node_pred_vs_truth_gcn(
-    model=model,
-    data_loader=test_loader,
-    target_names=node_targets,
-    target_scaler=node_target_scaler,
-    save_path=os.path.join(PLOT_PATH, "test_node_pred_vs_truth.png")
-)
+    plot_node_pred_vs_truth_gcn(
+        model=model,
+        data_loader=val_loader,
+        target_names=node_targets,
+        target_scaler=node_target_scaler,
+        save_path=os.path.join(PLOT_PATH, "val_node_pred_vs_truth.png")
+    )
 
-plot_global_pred_vs_truth_gcn(
-    model=model,
-    data_loader=test_loader,
-    global_target_names=global_targets,
-    node_feature_scaler=node_feature_scaler,
-    node_target_scaler=node_target_scaler,
-    global_feature_scaler=global_feature_scaler,
-    save_path=os.path.join(PLOT_PATH, "test_global_pred_vs_truth.png")
-)
+    plot_global_pred_vs_truth_gcn(
+        model=model,
+        data_loader=val_loader,
+        global_target_names=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        save_path=os.path.join(PLOT_PATH, "val_global_pred_vs_truth.png")
+    )
+
+
+
+    plot_node_pred_vs_truth_gcn(
+        model=model,
+        data_loader=test_loader,
+        target_names=node_targets,
+        target_scaler=node_target_scaler,
+        save_path=os.path.join(PLOT_PATH, "test_node_pred_vs_truth.png")
+    )
+
+    plot_global_pred_vs_truth_gcn(
+        model=model,
+        data_loader=test_loader,
+        global_target_names=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        save_path=os.path.join(PLOT_PATH, "test_global_pred_vs_truth.png")
+    )

@@ -343,7 +343,6 @@ def objective(
             # === TRAIN ===
             with torch.enable_grad():
                 model.train()
-                
                 (train_epoch_loss,
                  train_epoch_per_target_loss) = train_gcn(
                      model=model,
@@ -358,19 +357,20 @@ def objective(
                 )
             
             # === VALIDATION ===
-            model.eval()
-            (val_epoch_loss,
-             val_epoch_per_target_loss) = train_gcn(
-                 model=model,
-                 dataloader=val_loader,
-                 optimizer=optimizer,
-                 scheduler=scheduler,
-                 device=DEVICE,
-                 is_training_enabled=False,
-                 lambdas=LAMBDAS_NODE,
-                 collect_metrics=True,
-                 r2_acc=val_r2_acc
-            )
+            with torch.no_grad():
+                model.eval()
+                (val_epoch_loss,
+                 val_epoch_per_target_loss) = train_gcn(
+                    model=model,
+                    dataloader=val_loader,
+                    optimizer=optimizer,
+                    scheduler=scheduler,
+                    device=DEVICE,
+                    is_training_enabled=False,
+                    lambdas=LAMBDAS_NODE,
+                    collect_metrics=True,
+                    r2_acc=val_r2_acc
+                )
             
             # Finalize R2 per epoch
             r2_train = finalize_r2(train_r2_acc)
