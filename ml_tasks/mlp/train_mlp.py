@@ -236,22 +236,22 @@ for epoch in range(1, EPOCHS + 1):
     
     # === VALIDATION ===
     model.eval()
-    
-    (val_epoch_loss,
-     val_epoch_per_target_loss,
-     val_epoch_r2) = train_mlp(
-        model=model,
-        dataloader=test_loader,
-        optimizer=optimizer,
-        scheduler=scheduler,
-        device= DEVICE,
-        is_training_enabled=False,
-        target_lambdas=torch.tensor([hp['lambda_cl'], 
-                                     hp['lambda_cd'], 
-                                     hp['lambda_cm']], 
-                                     dtype=torch.float32, 
-                                     device=DEVICE)
-    )
+    with torch.no_grad():
+        (val_epoch_loss,
+         val_epoch_per_target_loss,
+         val_epoch_r2) = train_mlp(
+             model=model,
+             dataloader=test_loader,
+             optimizer=optimizer,
+             scheduler=scheduler,
+             device= DEVICE,
+             is_training_enabled=False,
+             target_lambdas=torch.tensor([hp['lambda_cl'], 
+                                          hp['lambda_cd'], 
+                                          hp['lambda_cm']], 
+                                          dtype=torch.float32, 
+                                          device=DEVICE)
+        )
     
     # === Check for best model ===
     if val_epoch_loss < best_val_loss:
@@ -346,173 +346,176 @@ print("Saved history to:", hist_path)
 
 
 ################################## PLOTS ##################################
+model.load_state_dict(best_model_state)
+model.eval()
+with torch.no_grad():
+        
+    # LOSSES
+    plot_losses(
+        train_losses=[history["train_loss"]["CL"], history["train_loss"]["CD"], history["train_loss"]["CM0"]],
+        val_losses=[history["val_loss"]["CL"], history["val_loss"]["CD"], history["val_loss"]["CM0"]],
+        target_names=["CL", "CD", "CM0"],
+        save_path=os.path.join(PLOT_PATH, "loss_history.png")
+    )
+    # R2
+    plot_r2_scores(
+        train_r2_scores=[history["train_r2"]["CL"], history["train_r2"]["CD"], history["train_r2"]["CM0"]],
+        val_r2_scores=[history["val_r2"]["CL"], history["val_r2"]["CD"], history["val_r2"]["CM0"]],
+        target_names=["CL", "CD", "CM0"],
+        save_path=os.path.join(PLOT_PATH, "R2_history.png")
+    )
 
-# LOSSES
-plot_losses(
-    train_losses=[history["train_loss"]["CL"], history["train_loss"]["CD"], history["train_loss"]["CM0"]],
-    val_losses=[history["val_loss"]["CL"], history["val_loss"]["CD"], history["val_loss"]["CM0"]],
-    target_names=["CL", "CD", "CM0"],
-    save_path=os.path.join(PLOT_PATH, "loss_history.png")
-)
-# R2
-plot_r2_scores(
-    train_r2_scores=[history["train_r2"]["CL"], history["train_r2"]["CD"], history["train_r2"]["CM0"]],
-    val_r2_scores=[history["val_r2"]["CL"], history["val_r2"]["CD"], history["val_r2"]["CM0"]],
-    target_names=["CL", "CD", "CM0"],
-    save_path=os.path.join(PLOT_PATH, "R2_history.png")
-)
+    # PREDICTIONS VS TRUTH
+    plot_pred_vs_truth_mlp(
+        model=model,
+        data_loader=train_loader,
+        target_names=["CL", "CD", "CM0"],
+        y_mean=y_mean, y_std=y_std,
+        save_path=os.path.join(PLOT_PATH, f"train_pred_vs_truth.png")
+    )
 
-# PREDICTIONS VS TRUTH
-plot_pred_vs_truth_mlp(
-    model=model,
-    data_loader=train_loader,
-    target_names=["CL", "CD", "CM0"],
-    y_mean=y_mean, y_std=y_std,
-    save_path=os.path.join(PLOT_PATH, f"train_pred_vs_truth.png")
-)
-
-plot_pred_vs_truth_mlp(
-    model=model,
-    data_loader=test_loader,
-    target_names=["CL", "CD", "CM0"],
-    y_mean=y_mean, y_std=y_std,
-    save_path=os.path.join(PLOT_PATH, f"test_pred_vs_truth.png")
-)
-
-
-# CLMAX DENSITY HEATMAP
-aoa_feature_indices = {
-    "AoA":             features.index("AoA"),
-    "AoA_squared":     features.index("AoA_squared"),
-    "sin_AoA":         features.index("sin_AoA"),
-    "cos_AoA":         features.index("cos_AoA"),
-    "sin_AoA_squared": features.index("sin_AoA_squared"),
-    "cos_AoA_squared": features.index("cos_AoA_squared")
-}
+    plot_pred_vs_truth_mlp(
+        model=model,
+        data_loader=test_loader,
+        target_names=["CL", "CD", "CM0"],
+        y_mean=y_mean, y_std=y_std,
+        save_path=os.path.join(PLOT_PATH, f"test_pred_vs_truth.png")
+    )
 
 
-AoA_grid_deg = np.arange(7.0, 23.0, 1.0)
-
-# Get CL_max for density plots
-(aoa_true_all,
- cl_true_all,
- aoa_pred_all,
- cl_pred_all) = get_CLmax_mlp(
-    model=model,
-    df=train_df,
-    features=features,
-    aoa_feature_indices=aoa_feature_indices,
-    feature_scaler=feature_scaler,
-    target_scaler=target_scaler,
-    device=DEVICE,
-    aoa_grid_deg=AoA_grid_deg
-)
-
-plot_clmax_density_heatmap(
-    aoa_true=aoa_true_all,
-    cl_true=cl_true_all,
-    aoa_pred=aoa_pred_all,
-    cl_pred=cl_pred_all,
-    save_path=os.path.join(PLOT_PATH, "clmax_aoa_kde_train.png"),
-    xlim=(5., 24.),
-    levels=15
-)
+    # CLMAX DENSITY HEATMAP
+    aoa_feature_indices = {
+        "AoA":             features.index("AoA"),
+        "AoA_squared":     features.index("AoA_squared"),
+        "sin_AoA":         features.index("sin_AoA"),
+        "cos_AoA":         features.index("cos_AoA"),
+        "sin_AoA_squared": features.index("sin_AoA_squared"),
+        "cos_AoA_squared": features.index("cos_AoA_squared")
+    }
 
 
+    AoA_grid_deg = np.arange(7.0, 23.0, 1.0)
 
-(aoa_true_all,
- cl_true_all,
- aoa_pred_all,
- cl_pred_all) = get_CLmax_mlp(
-    model=model,
-    df=test_df,
-    features=features,
-    aoa_feature_indices=aoa_feature_indices,
-    feature_scaler=feature_scaler,
-    target_scaler=target_scaler,
-    device=DEVICE,
-    aoa_grid_deg=AoA_grid_deg
-)
+    # Get CL_max for density plots
+    (aoa_true_all,
+    cl_true_all,
+    aoa_pred_all,
+    cl_pred_all) = get_CLmax_mlp(
+        model=model,
+        df=train_df,
+        features=features,
+        aoa_feature_indices=aoa_feature_indices,
+        feature_scaler=feature_scaler,
+        target_scaler=target_scaler,
+        device=DEVICE,
+        aoa_grid_deg=AoA_grid_deg
+    )
 
-plot_clmax_density_heatmap(
-    aoa_true=aoa_true_all,
-    cl_true=cl_true_all,
-    aoa_pred=aoa_pred_all,
-    cl_pred=cl_pred_all,
-    save_path=os.path.join(PLOT_PATH, "clmax_aoa_kde_test.png"),
-    xlim=(5., 24.),
-    levels=15
-)
-
-
-################################## CDMIN DENSITY HEATMAP ##################################
-AoA_grid_deg = np.arange(-4.0, 4.0, 1.0)
-
-# Get CL_max for density plots
-(aoa_true_all,
- cd_true_all,
- aoa_pred_all,
- cd_pred_all) = get_CDmin_mlp(
-    model=model,
-    df=train_df,
-    features=features,
-    aoa_feature_indices=aoa_feature_indices,
-    feature_scaler=feature_scaler,
-    target_scaler=target_scaler,
-    device=DEVICE,
-    aoa_grid_deg=AoA_grid_deg
-)
-
-plot_cdmin_density_heatmap(
-    aoa_true=aoa_true_all,
-    cd_true=cd_true_all,
-    aoa_pred=aoa_pred_all,
-    cd_pred=cd_pred_all,
-    save_path=os.path.join(PLOT_PATH, "CDmin_aoa_kde_train.png"),
-    xlim=(-6., 6.),
-    levels=15
-)
-
-
-(aoa_true_all,
- cd_true_all,
- aoa_pred_all,
- cd_pred_all) = get_CDmin_mlp(
-    model=model,
-    df=test_df,
-    features=features,
-    aoa_feature_indices=aoa_feature_indices,
-    feature_scaler=feature_scaler,
-    target_scaler=target_scaler,
-    device=DEVICE,
-    aoa_grid_deg=AoA_grid_deg
-)
-
-plot_cdmin_density_heatmap(
-    aoa_true=aoa_true_all,
-    cd_true=cd_true_all,
-    aoa_pred=aoa_pred_all,
-    cd_pred=cd_pred_all,
-    save_path=os.path.join(PLOT_PATH, "CDmin_aoa_kde_test.png"),
-    xlim=(-6., 6.),
-    levels=15
-)
+    plot_clmax_density_heatmap(
+        aoa_true=aoa_true_all,
+        cl_true=cl_true_all,
+        aoa_pred=aoa_pred_all,
+        cl_pred=cl_pred_all,
+        save_path=os.path.join(PLOT_PATH, "clmax_aoa_kde_train.png"),
+        xlim=(5., 24.),
+        levels=15
+    )
 
 
 
-# polar_df = test_df[test_df["Wing_ID"].isin([8, 942, 1160, 5161])]
-# polar_df.to_csv(os.path.join(POLAR_PATH, "test_polars.csv"), index=False)
+    (aoa_true_all,
+    cl_true_all,
+    aoa_pred_all,
+    cl_pred_all) = get_CLmax_mlp(
+        model=model,
+        df=test_df,
+        features=features,
+        aoa_feature_indices=aoa_feature_indices,
+        feature_scaler=feature_scaler,
+        target_scaler=target_scaler,
+        device=DEVICE,
+        aoa_grid_deg=AoA_grid_deg
+    )
+
+    plot_clmax_density_heatmap(
+        aoa_true=aoa_true_all,
+        cl_true=cl_true_all,
+        aoa_pred=aoa_pred_all,
+        cl_pred=cl_pred_all,
+        save_path=os.path.join(PLOT_PATH, "clmax_aoa_kde_test.png"),
+        xlim=(5., 24.),
+        levels=15
+    )
 
 
-# plot_mlp_polars(
-#     model,
-#     polar_df,
-#     features,
-#     feature_scaler,
-#     target_scaler,
-#     DEVICE,
-#     aoa_feature_indices,
-#     np.arange(-6., 26., 1.),
-#     POLAR_PATH
-# )
+    ################################## CDMIN DENSITY HEATMAP ##################################
+    AoA_grid_deg = np.arange(-4.0, 4.0, 1.0)
+
+    # Get CL_max for density plots
+    (aoa_true_all,
+    cd_true_all,
+    aoa_pred_all,
+    cd_pred_all) = get_CDmin_mlp(
+        model=model,
+        df=train_df,
+        features=features,
+        aoa_feature_indices=aoa_feature_indices,
+        feature_scaler=feature_scaler,
+        target_scaler=target_scaler,
+        device=DEVICE,
+        aoa_grid_deg=AoA_grid_deg
+    )
+
+    plot_cdmin_density_heatmap(
+        aoa_true=aoa_true_all,
+        cd_true=cd_true_all,
+        aoa_pred=aoa_pred_all,
+        cd_pred=cd_pred_all,
+        save_path=os.path.join(PLOT_PATH, "CDmin_aoa_kde_train.png"),
+        xlim=(-6., 6.),
+        levels=15
+    )
+
+
+    (aoa_true_all,
+    cd_true_all,
+    aoa_pred_all,
+    cd_pred_all) = get_CDmin_mlp(
+        model=model,
+        df=test_df,
+        features=features,
+        aoa_feature_indices=aoa_feature_indices,
+        feature_scaler=feature_scaler,
+        target_scaler=target_scaler,
+        device=DEVICE,
+        aoa_grid_deg=AoA_grid_deg
+    )
+
+    plot_cdmin_density_heatmap(
+        aoa_true=aoa_true_all,
+        cd_true=cd_true_all,
+        aoa_pred=aoa_pred_all,
+        cd_pred=cd_pred_all,
+        save_path=os.path.join(PLOT_PATH, "CDmin_aoa_kde_test.png"),
+        xlim=(-6., 6.),
+        levels=15
+    )
+
+
+
+    # polar_df = test_df[test_df["Wing_ID"].isin([8, 942, 1160, 5161])]
+    # polar_df.to_csv(os.path.join(POLAR_PATH, "test_polars.csv"), index=False)
+
+
+    # plot_mlp_polars(
+    #     model,
+    #     polar_df,
+    #     features,
+    #     feature_scaler,
+    #     target_scaler,
+    #     DEVICE,
+    #     aoa_feature_indices,
+    #     np.arange(-6., 26., 1.),
+    #     POLAR_PATH
+    # )
 
