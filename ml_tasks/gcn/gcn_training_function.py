@@ -26,7 +26,6 @@ def train_gcn(model,
     epoch_loss = 0.0
     epoch_per_target_loss = 0.0
     
-    
     for batch_data in dataloader:
         # Reinitialize the gradients
         if is_training_enabled:

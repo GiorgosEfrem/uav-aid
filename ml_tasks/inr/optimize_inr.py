@@ -162,17 +162,6 @@ torch.save(node_target_scaler, node_target_scaler_path)
 
 global_feature_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'global_feature_scaler.pth')
 torch.save(global_feature_scaler, global_feature_scaler_path)
-
-
-# Move mean and std from each scaler to device for latter use
-x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=DEVICE)
-x_node_std = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=DEVICE)
-
-y_node_mean = torch.tensor(node_target_scaler.mean_, dtype=torch.float32, device=DEVICE)
-y_node_std = torch.tensor(node_target_scaler.scale_, dtype=torch.float32, device=DEVICE)
-
-x_global_mean = torch.tensor(global_feature_scaler.mean_, dtype=torch.float32, device=DEVICE)
-x_global_std = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=DEVICE)
 print("Done", flush=True)
 
 
@@ -229,8 +218,8 @@ def objective(trial,
     
     #### OPTIMIZATION CONSTANTS ####
     LAMBDAS_NODE = torch.tensor([1.0, 1.0, 1.0, 1.0], 
-                                    dtype=torch.float32, 
-                                    device=DEVICE)
+                                dtype=torch.float32, 
+                                device=DEVICE)
     GAUSS_FOURIER_ENCODING_FLAG = True
     
     #### OPTIMIZATION PARAMETERS ####
@@ -280,7 +269,7 @@ def objective(trial,
     ################################## INITIALIZE THE MODEL ##################################    
     print("\n10. Initializing the model, optimizer and scheduler...", flush=True)
     model = WingINR(
-        node_feature_dim=len(node_features), node_target_dim=len(node_targets),
+        feature_dim=len(node_features), target_dim=len(node_targets),
         inr_hidden_dims=inr_hidden_dims,
         
         use_fourier=GAUSS_FOURIER_ENCODING_FLAG,
@@ -484,7 +473,7 @@ def objective(trial,
 
 
 ################################## OPTUNA OPTIMIZATION ##################################
-optuna_file = os.path.join(os.path.join("sqlite:///", MODEL_FOLDER_PATH), "optuna_mlp_study.db")
+optuna_file = os.path.join(os.path.join("sqlite:///", MODEL_FOLDER_PATH), "optuna_inr_study.db")
 study_name = "base_INR_hyperparameter_optimization"
 
 os.environ.setdefault("OPTUNA_SQLITE_JOURNAL_MODE", "WAL")

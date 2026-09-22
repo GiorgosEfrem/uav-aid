@@ -296,9 +296,9 @@ if __name__ == "__main__":
     aero_val_df.to_parquet(SPLITS_PATH   / f"aero_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
     aero_test_df.to_parquet(SPLITS_PATH  / f"aero_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
     
-    graph_fields_train_df.to_parquet(SPLITS_PATH / f"graph_fields_train_data_{int(100*TRAIN_PERCENTAGE)}.parquet", index=False)
-    graph_fields_val_df.to_parquet(SPLITS_PATH   / f"graph_fields_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
-    graph_fields_test_df.to_parquet(SPLITS_PATH  / f"graph_fields_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
+    graph_fields_train_df.to_parquet(SPLITS_PATH / f"custom_graph_fields_train_data_{int(100*TRAIN_PERCENTAGE)}.parquet", index=False)
+    graph_fields_val_df.to_parquet(SPLITS_PATH   / f"custom_graph_fields_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
+    graph_fields_test_df.to_parquet(SPLITS_PATH  / f"custom_graph_fields_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
     print("Done", flush=True)
     
     del aero_100_df, graph_fields_merged

@@ -17,7 +17,7 @@ from sklearn.preprocessing import StandardScaler
 import torch
 from torch_geometric.loader import DataLoader
 
-from gcn_model import Wing_GCN_FiLM
+from gcn_model import Wing_GCN_vanilla
 from gcn_dataset import WingGCNDataSet
 from gcn_training_function import train_gcn
 
@@ -67,17 +67,13 @@ if os.path.exists(PLOT_PATH) == False:
 ########################################### DATA LOADING ###########################################
 print("\n1. Loading datasets...", flush=True)
 train_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_train_data_70.parquet"))
-train_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_train_data_70.parquet"))
+train_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "custom_graph_fields_train_data_70.parquet"))
 
 val_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_val_data_20.parquet"))
-val_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_val_data_20.parquet"))
-
-# Merge train and val datasets
-train_aero_df = pd.concat([train_aero_df, val_aero_df], ignore_index=True)
-train_field_df = pd.concat([train_field_df, val_field_df], ignore_index=True)
+val_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "custom_graph_fields_val_data_20.parquet"))
 
 test_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_test_data_10.parquet"))
-test_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "graph_fields_test_data_10.parquet"))
+test_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "custom_graph_fields_test_data_10.parquet"))
 print("Done", flush=True)
 
 print(test_field_df.head(), flush=True)
@@ -102,16 +98,21 @@ global_features = [
     'dihedral_1', 'dihedral_2', 
     'MAC', 'AR', 'RefSurface', 
     'AoA', 'AoA_squared', 'sin_AoA', 'cos_AoA', 'sin_AoA_squared', 'cos_AoA_squared',
-    'Velocity', 'Re', 'ln_Re', 'Ma', 'q'
+    'Velocity', 'Re', 'ln_Re', 'Ma', 'q',
+    'lv_11', 'lv_12', 'lv_13', 'lv_14', 'lv_15', 'lv_16', 'lv_17', 'lv_18', 
+    'lv_21', 'lv_22', 'lv_23', 'lv_24', 'lv_25', 'lv_26', 'lv_27', 'lv_28',
+    'lv_31', 'lv_32', 'lv_33', 'lv_34', 'lv_35', 'lv_36', 'lv_37', 'lv_38',
 ]
 
 global_targets = ['CL', 'CD', 'Cm_0']
 
 
 X_train_node, y_train_node = train_field_df[node_features], train_field_df[node_targets]
+X_val_node, y_val_node = val_field_df[node_features], val_field_df[node_targets]
 X_test_node, y_test_node = test_field_df[node_features], test_field_df[node_targets]
 
 X_train_global, y_train_global = train_aero_df[global_features], train_aero_df[global_targets]
+X_val_global, y_val_global = val_aero_df[global_features], val_aero_df[global_targets]
 X_test_global, y_test_global = test_aero_df[global_features], test_aero_df[global_targets]
 print("Done", flush=True)
 
@@ -140,16 +141,20 @@ print("Done", flush=True)
 ########################################### Clip extreme Cf outliers ###########################################
 print("\n4. Clipping extreme CFD outliers in node targets...")
 print("Train Max Cp:", np.abs(y_train_node['cp']).max())
-print("Val Max Cp:", np.abs(y_test_node['cp']).max())
+print("Val Max Cp:", np.abs(y_val_node['cp']).max())
+print("Test Max Cp:", np.abs(y_test_node['cp']).max())
 
 print("Train Max Cf_x:", np.abs(y_train_node['cf_x']).max())
-print("Val Max Cf_x:", np.abs(y_test_node['cf_x']).max())
+print("Val Max Cf_x:", np.abs(y_val_node['cf_x']).max())
+print("Test Max Cf_x:", np.abs(y_test_node['cf_x']).max())
 
 print("Train Max Cf_y:", np.abs(y_train_node['cf_y']).max())
-print("Val Max Cf_y:", np.abs(y_test_node['cf_y']).max())
+print("Val Max Cf_y:", np.abs(y_val_node['cf_y']).max())
+print("Test Max Cf_y:", np.abs(y_test_node['cf_y']).max())
 
 print("Train Max Cf_z:", np.abs(y_train_node['cf_z']).max())
-print("Val Max Cf_z:", np.abs(y_test_node['cf_z']).max())
+print("Val Max Cf_z:", np.abs(y_val_node['cf_z']).max())
+print("Test Max Cf_z:", np.abs(y_test_node['cf_z']).max())
 
 for col in ['cp', 'cf_x', 'cf_y', 'cf_z']:
     # Find the 99.9th percentile of the absolute values to use as a safe physical limit
@@ -157,7 +162,8 @@ for col in ['cp', 'cf_x', 'cf_y', 'cf_z']:
     
     # Clip train and test sets to this limit
     y_train_node[col] = np.clip(y_train_node[col], -limit, limit)
-    y_test_node[col]  = np.clip(y_test_node[col], -limit, limit)
+    y_val_node[col] = np.clip(y_val_node[col], -limit, limit)
+    y_test_node[col] = np.clip(y_test_node[col], -limit, limit)
     
     print(f"Clipped {col} to +/- {limit:.4f}")
 print("Done", flush=True)
@@ -170,15 +176,18 @@ print("\n5. Scaling features and targets...", flush=True)
 #### Node-level ####
 node_feature_scaler = StandardScaler()
 X_train_node_scaled = node_feature_scaler.fit_transform(X_train_node)
+X_val_node_scaled = node_feature_scaler.transform(X_val_node)
 X_test_node_scaled  = node_feature_scaler.transform(X_test_node)
 
 node_target_scaler  = StandardScaler()
 y_train_node_scaled = node_target_scaler.fit_transform(y_train_node)
+y_val_node_scaled = node_target_scaler.transform(y_val_node)
 y_test_node_scaled  = node_target_scaler.transform(y_test_node)
 
 #### Globals ####
 global_feature_scaler = StandardScaler()
 X_train_global_scaled = global_feature_scaler.fit_transform(X_train_global)
+X_val_global_scaled = global_feature_scaler.transform(X_val_global)
 X_test_global_scaled  = global_feature_scaler.transform(X_test_global)
 # No need to scale global targets
 print("Done", flush=True)
@@ -193,35 +202,29 @@ torch.save(node_target_scaler, node_target_scaler_path)
 
 global_feature_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'global_feature_scaler.pth')
 torch.save(global_feature_scaler, global_feature_scaler_path)
-
-
-# Move mean and std from each scaler to device for latter use
-x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=DEVICE)
-x_node_std = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=DEVICE)
-
-y_node_mean = torch.tensor(node_target_scaler.mean_, dtype=torch.float32, device=DEVICE)
-y_node_std = torch.tensor(node_target_scaler.scale_, dtype=torch.float32, device=DEVICE)
-
-x_global_mean = torch.tensor(global_feature_scaler.mean_, dtype=torch.float32, device=DEVICE)
-x_global_std = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=DEVICE)
 print("Done", flush=True)
 
 
-########################################### BUILD TENSORS ###########################################
-print("\n7. Build feature/target tensors on DEVICE...", flush=True)
-# Node-level
-X_train_node_tensor = torch.tensor(X_train_node_scaled, dtype=torch.float32, device=DEVICE)
-X_test_node_tensor  = torch.tensor(X_test_node_scaled, dtype=torch.float32, device=DEVICE)
 
-y_train_node_tensor = torch.tensor(y_train_node_scaled, dtype=torch.float32, device=DEVICE)
-y_test_node_tensor  = torch.tensor(y_test_node_scaled, dtype=torch.float32, device=DEVICE)
+########################################### BUILD TENSORS ###########################################
+print("\n7. Build feature/target tensors", flush=True)
+# Node-level
+X_train_node_tensor = torch.tensor(X_train_node_scaled, dtype=torch.float32)
+X_val_node_tensor = torch.tensor(X_val_node_scaled, dtype=torch.float32)
+X_test_node_tensor  = torch.tensor(X_test_node_scaled, dtype=torch.float32)
+
+y_train_node_tensor = torch.tensor(y_train_node_scaled, dtype=torch.float32)
+y_val_node_tensor = torch.tensor(y_val_node_scaled, dtype=torch.float32)
+y_test_node_tensor  = torch.tensor(y_test_node_scaled, dtype=torch.float32)
 
 # Globals
-X_train_global_tensor = torch.tensor(X_train_global_scaled, dtype=torch.float32, device=DEVICE)
-X_test_global_tensor  = torch.tensor(X_test_global_scaled, dtype=torch.float32, device=DEVICE)
+X_train_global_tensor = torch.tensor(X_train_global_scaled, dtype=torch.float32)
+X_val_global_tensor = torch.tensor(X_val_global_scaled, dtype=torch.float32)
+X_test_global_tensor  = torch.tensor(X_test_global_scaled, dtype=torch.float32)
 
-y_train_global_tensor = torch.tensor(y_train_global.to_numpy(), dtype=torch.float32, device=DEVICE)
-y_test_global_tensor  = torch.tensor(y_test_global.to_numpy(), dtype=torch.float32, device=DEVICE)
+y_train_global_tensor = torch.tensor(y_train_global.to_numpy(), dtype=torch.float32)
+y_val_global_tensor = torch.tensor(y_val_global.to_numpy(), dtype=torch.float32)
+y_test_global_tensor  = torch.tensor(y_test_global.to_numpy(), dtype=torch.float32)
 print("Done", flush=True)
 
 
@@ -235,8 +238,16 @@ train_dataset = WingGCNDataSet(
     X_global_tensor=X_train_global_tensor, y_global_tensor=y_train_global_tensor,
     node_features=node_features, node_targets=node_targets,
     global_features=global_features, global_targets=global_targets,
-).to(DEVICE)
+)
 
+val_dataset = WingGCNDataSet(
+    df_fields=val_field_df,
+    df_aero=val_aero_df,
+    X_node_tensor=X_val_node_tensor, y_node_tensor=y_val_node_tensor,
+    X_global_tensor=X_val_global_tensor, y_global_tensor=y_val_global_tensor,
+    node_features=node_features, node_targets=node_targets,
+    global_features=global_features, global_targets=global_targets,
+)
 
 test_dataset = WingGCNDataSet(
     df_fields=test_field_df,
@@ -245,46 +256,48 @@ test_dataset = WingGCNDataSet(
     X_global_tensor=X_test_global_tensor, y_global_tensor=y_test_global_tensor,
     node_features=node_features, node_targets=node_targets,
     global_features=global_features, global_targets=global_targets,
-).to(DEVICE)
+)
+
 time_taken_to_create_datasets = time.time() - dataset_timer
 print(f"[TIMER] Time taken to create dataloaders: {time_taken_to_create_datasets:.2f} sec", flush=True)
 print("Done", flush=True)
 
 
 
-edge_counts = [graph.edge_index.shape[1] for graph in test_dataset]
-print(min(edge_counts), np.median(edge_counts), max(edge_counts))
-
-
 
 ########################################### BUILD DATALOADERS ###########################################
 print("\n9. Creating graph dataloaders...", flush=True)
-train_loader = DataLoader(train_dataset, 
-                          batch_size=hp["batch_size"],
-                          shuffle=True)
+train_loader = DataLoader(
+    train_dataset, 
+    batch_size=hp["batch_size"],
+    shuffle=True
+)
 
-test_loader = DataLoader(test_dataset,
-                         batch_size=hp["batch_size"],
-                         shuffle=False)
+val_loader = DataLoader(
+    val_dataset, 
+    batch_size=hp["batch_size"],
+    shuffle=True
+)
+
+test_loader = DataLoader(
+    test_dataset,
+    batch_size=hp["batch_size"],
+    shuffle=False
+)
 print("Done", flush=True)
-
 
 
 
 ################################## INITIALIZE THE MODEL ##################################
 print("\n10. Initializing the model, optimizer and scheduler...", flush=True)
-model = Wing_GCN_FiLM(
-    node_feature_dim=len(node_features), 
+model = Wing_GCN_vanilla(
+    node_feature_dim=len(node_features),
     node_target_dim=len(node_targets),
-    node_encoder_dims=[hp[f"node_encoder_hidden_dim_{i}"] for i in range(hp["node_encoder_hidden_layers"])],
-    
+    global_feature_dim=len(global_features),
+    encoder_dims=[hp[f"encoder_hidden_dim_{i}"] for i in range(hp["encoder_hidden_layers"])],
     gnn_depth=hp["gnn_depth"],
     dropout_rate=hp["dropout_rate"],
-    
-    node_decoder_dims=[hp[f"node_decoder_hidden_dim_{i}"] for i in range(hp["node_decoder_hidden_layers"])],
-    
-    hype_feature_dim=len(global_features),
-    hype_hidden_dims=[hp[f"hype_hidden_dim_{i}"] for i in range(hp["hype_hidden_layers"])]
+    decoder_dims=[hp[f"decoder_hidden_dim_{i}"] for i in range(hp["decoder_hidden_layers"])]
 ).to(DEVICE)
 
 
@@ -293,6 +306,7 @@ optimizer = torch.optim.Adam(
     lr=hp["learning_rate"], 
     weight_decay=hp["weight_decay"]
 )
+
 scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
     optimizer, 
     factor=hp["scheduler_factor"], 
@@ -312,10 +326,10 @@ history = {
     "val_total_loss": [],
     
     "train_loss": {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []},
-    "train_r2":  {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []},
+    "train_r2":   {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []},
     
-    "val_loss":   {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []},
-    "val_r2":    {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []}
+    "val_loss": {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []},
+    "val_r2":   {"cp": [], "cf_x": [], "cf_y": [], "cf_z": []}
 }
 
 
@@ -347,7 +361,7 @@ for epoch in range(1, EPOCHS + 1):
             lambdas=torch.tensor([hp["lambda_cp"],
                                   hp["lambda_cfx"],
                                   hp["lambda_cfy"],
-                                  hp["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+                                  hp["lambda_cfz"]], dtype=torch.float32),
             collect_metrics=True,
             r2_acc=train_r2_acc
         )
@@ -359,15 +373,15 @@ for epoch in range(1, EPOCHS + 1):
     (val_epoch_loss,
      val_epoch_per_target_loss) = train_gcn(
         model=model,
-        dataloader=test_loader,
+        dataloader=val_loader,
         optimizer=optimizer,
         scheduler=scheduler,
-        device= DEVICE,
+        device=DEVICE,
         is_training_enabled=False,
         lambdas=torch.tensor([hp["lambda_cp"],
                               hp["lambda_cfx"],
                               hp["lambda_cfy"],
-                              hp["lambda_cfz"]], dtype=torch.float32, device=DEVICE),
+                              hp["lambda_cfz"]], dtype=torch.float32),
         collect_metrics=True,
         r2_acc=val_r2_acc
     )
@@ -509,6 +523,7 @@ plot_r2_scores(
 )
 
 
+
 # PREDICTIONS VS TRUTH
 plot_node_pred_vs_truth_gcn(
     model=model,
@@ -527,6 +542,28 @@ plot_global_pred_vs_truth_gcn(
     global_feature_scaler=global_feature_scaler,
     save_path=os.path.join(PLOT_PATH, "train_global_pred_vs_truth.png")
 )
+
+
+
+plot_node_pred_vs_truth_gcn(
+    model=model,
+    data_loader=val_loader,
+    target_names=node_targets,
+    target_scaler=node_target_scaler,
+    save_path=os.path.join(PLOT_PATH, "val_node_pred_vs_truth.png")
+)
+
+plot_global_pred_vs_truth_gcn(
+    model=model,
+    data_loader=val_loader,
+    global_target_names=global_targets,
+    node_feature_scaler=node_feature_scaler,
+    node_target_scaler=node_target_scaler,
+    global_feature_scaler=global_feature_scaler,
+    save_path=os.path.join(PLOT_PATH, "val_global_pred_vs_truth.png")
+)
+
+
 
 plot_node_pred_vs_truth_gcn(
     model=model,
