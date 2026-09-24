@@ -29,6 +29,7 @@ def train_inr(model,
     
     epoch_loss = 0.0
     epoch_per_target_loss = 0.0
+    epoch_cloud_count = 0
     
     for batch_data in dataloader:
         # Reinitialize the gradients
@@ -39,7 +40,8 @@ def train_inr(model,
         x_global = batch_data.u.to(device)
         y_true = batch_data.y.to(device)
         batch_index = batch_data.batch.to(device)
-        
+        n_clouds = batch_data.num_graphs
+            
         # ----- BASE FORWARD (data AoAs) -----
         # Forward pass
         pred = model(x_node, x_global, batch_index)
@@ -66,12 +68,13 @@ def train_inr(model,
                               y_global_pred=None, y_global_true=None,
                               batch_index=batch_index)
         
-        epoch_loss += total_loss_batch.item()   #  weighted
-        epoch_per_target_loss += per_target_loss_batch.detach().cpu().numpy()   # not weighted
+        epoch_loss += total_loss_batch.item() * n_clouds   #  weighted
+        epoch_per_target_loss += per_target_loss_batch.detach().cpu().numpy() * n_clouds   # not weighted
+        epoch_cloud_count += n_clouds
         
     # Average losses over the batch
-    epoch_loss /= len(dataloader)
-    epoch_per_target_loss /= len(dataloader)
+    epoch_loss /= epoch_cloud_count
+    epoch_per_target_loss /= epoch_cloud_count
     
     if (scheduler is not None) and (is_training_enabled is False):
         scheduler.step(epoch_loss)

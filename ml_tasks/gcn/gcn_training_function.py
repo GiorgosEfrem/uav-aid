@@ -25,6 +25,7 @@ def train_gcn(model,
     
     epoch_loss = 0.0
     epoch_per_target_loss = 0.0
+    epoch_graph_count = 0
     
     for batch_data in dataloader:
         # Reinitialize the gradients
@@ -36,6 +37,7 @@ def train_gcn(model,
         y_true = batch_data.y.to(device)
         edge_index = batch_data.edge_index.to(device)
         batch_idx = batch_data.batch.to(device)
+        n_graphs = batch_data.num_graphs
         
         # ----- BASE FORWARD (data AoAs) -----
         # Forward pass
@@ -63,12 +65,16 @@ def train_gcn(model,
                               y_node_pred=pred.detach(), y_node_true=y_true,
                               batch_index=batch_idx)
         
-        epoch_loss += total_loss_batch.item()   #  weighted
-        epoch_per_target_loss += per_target_loss_batch.detach().cpu().numpy()   # not weighted
-    
+        epoch_loss += total_loss_batch.item() * n_graphs  #  weighted
+        epoch_per_target_loss += (
+            per_target_loss_batch.detach().cpu().numpy() * n_graphs
+        )   # not weighted
+
+        epoch_graph_count += n_graphs
+        
     # Average losses over the batch
-    epoch_loss /= len(dataloader)
-    epoch_per_target_loss /= len(dataloader)
+    epoch_loss /= epoch_graph_count
+    epoch_per_target_loss /= epoch_graph_count
     
     if (scheduler is not None) and (is_training_enabled is False):
         scheduler.step(epoch_loss)

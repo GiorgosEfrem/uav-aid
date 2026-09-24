@@ -35,8 +35,8 @@ def init_r2_acc(device, n_node=4, n_global=3):
             },
         "node_macro": {
             "sum_r2": torch.zeros(n_node, device=device),
-            "count": torch.zeros(1, device=device),
-            } 
+            "count": torch.zeros(n_node, device=device)
+            }
         }
         
     elif isinstance(n_global, int) and n_node is None:
@@ -68,7 +68,7 @@ def init_r2_acc(device, n_node=4, n_global=3):
                 },
             "node_macro": {
                 "sum_r2": torch.zeros(n_node, device=device),
-                "count": torch.zeros(1, device=device),
+                "count": torch.zeros(n_node, device=device)
                 } 
             }
     
@@ -107,30 +107,50 @@ def update_r2_acc(acc,
         # Node macro
         G = int(batch_index.max().item()) + 1
         ones = torch.ones_like(batch_index, dtype=torch.float32)
-        
-        per_head_r2_list = []
-        for j in (0, 1, 2, 3):
+
+        for j in range(y_node_true.size(1)):
+
             y = y_node_true[:, j]
             yhat = y_node_pred[:, j]
-            
-            sum_y = scatter_add(y, batch_index, dim=0, dim_size=G)
-            sum_y2 = scatter_add(y * y, batch_index, dim=0, dim_size=G)
-            sum_yhat2 = scatter_add(yhat * yhat, batch_index, dim=0, dim_size=G)
-            sum_y_yhat = scatter_add(y * yhat, batch_index, dim=0, dim_size=G)
-            n_g = scatter_add(ones, batch_index, dim=0, dim_size=G)
-            
-            mean_y = sum_y / torch.clamp(n_g, 1.0)
-            sst_g = sum_y2 - n_g * mean_y**2
-            sse_g = sum_y2 + sum_yhat2 - 2.0 * sum_y_yhat
-            
+
+            n_g = scatter_add(
+                ones,
+                batch_index,
+                dim=0,
+                dim_size=G
+            )
+
+            sum_y = scatter_add(
+                y,
+                batch_index,
+                dim=0,
+                dim_size=G
+            )
+
+            mean_y = sum_y / n_g
+
+            # More numerically stable than:
+            # sum(y²) - n * mean²
+            sst_g = scatter_add(
+                (y - mean_y[batch_index]) ** 2,
+                batch_index,
+                dim=0,
+                dim_size=G
+            )
+
+            sse_g = scatter_add(
+                (y - yhat) ** 2,
+                batch_index,
+                dim=0,
+                dim_size=G
+            )
+
             valid = sst_g > 0
-            r2_g = torch.zeros_like(sst_g)
-            r2_g[valid] = 1.0 - (sse_g[valid] / sst_g[valid])
-            
-            per_head_r2_list.append(r2_g.mean())
-        
-        acc["node_macro"]["sum_r2"] += torch.stack(per_head_r2_list)
-        acc["node_macro"]["count"] += 1.0
+
+            r2_g = 1.0 - sse_g[valid] / sst_g[valid]
+
+            acc["node_macro"]["sum_r2"][j] += r2_g.sum()
+            acc["node_macro"]["count"][j] += valid.sum()
         
 
 
@@ -156,15 +176,14 @@ def finalize_r2(acc):
         r2_p_micro, r2_cfx_micro, r2_cfy_micro, r2_cfz_micro = [x.item() for x in r2_node_micro]
         
         # Node macro
-        c = torch.clamp_min(acc["node_macro"]["count"], 1.0)
-        r2_node_macro = acc["node_macro"]["sum_r2"] / c  # [2]
+        count = torch.clamp_min(acc["node_macro"]["count"], 1.0)
+        r2_node_macro = acc["node_macro"]["sum_r2"] / count  # [2]
         r2_p_macro, r2_cfx_macro, r2_cfy_macro, r2_cfz_macro = [x.item() for x in r2_node_macro]
-    
     
     return {
         "global": {"CL":r2_cl, "CD": r2_cd, "CM": r2_cm} if acc.get("global") is not None else None,
         "node_micro": {"cp": r2_p_micro, "cf_x": r2_cfx_micro, "cf_y": r2_cfy_micro, "cf_z": r2_cfz_micro},
-        "node_macro": {"cp": r2_p_macro, "cf_x": r2_cfx_macro, "cf_y": r2_cfy_macro, "cf_z": r2_cfz_macro},
+        "node_macro": {"cp": r2_p_macro, "cf_x": r2_cfx_macro, "cf_y": r2_cfy_macro, "cf_z": r2_cfz_macro}
         }
 
 

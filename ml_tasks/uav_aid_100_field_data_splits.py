@@ -51,7 +51,7 @@ if __name__ == "__main__":
     SPLITS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits")
     if not SPLITS_PATH.exists():
         SPLITS_PATH.mkdir(parents=True, exist_ok=True)
-
+    
     SEED = 42
     TRAIN_PERCENTAGE = 0.7
     VAL_PERCENTAGE = 0.2
@@ -242,6 +242,7 @@ if __name__ == "__main__":
     nz = graph_fields_merged['nz'].values
     
     Un = (nx * Ux) + (ny * Uy) + (nz * Uz)
+    Un = np.clip(Un, -1.0, 1.0)  # Ensure values are within [-1, 1] to avoid NaNs in arccos
     graph_fields_merged['Un'] = Un.astype(np.float32)
     graph_fields_merged['alpha_eff'] = np.rad2deg(np.arccos(Un)).astype(np.float32)
     

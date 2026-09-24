@@ -34,19 +34,32 @@ class WingINRDataset(InMemoryDataset):
     def _build_data_object(self):
         data_list = []
         
+        field_groups = {
+            key: group.sort_values("Node_ID")
+            for key, group in self.df_fields.groupby(
+                ['Wing_ID', 'AoA'], 
+                sort=False)
+        }
+        
+        aero_idx_map = {
+            (row.Wing_ID, row.AoA): idx
+            for idx, row in self.df_aero[['Wing_ID', 'AoA']].iterrows()
+        }
+        
         for wing_id, aoa in self.keys:
-            mask_fields = (self.df_fields['Wing_ID'] == wing_id) & (self.df_fields['AoA'] == aoa)
-            node_idx = self.df_fields.index[mask_fields]
             
-            mask_aero = (self.df_aero['Wing_ID'] == wing_id) & (self.df_aero['AoA'] == aoa)
-            aero_idx = self.df_aero.index[mask_aero][0]
+            df_fields_sub = field_groups[(wing_id, aoa)]
+            node_idx = df_fields_sub.index.tolist()
+            
+            # Global features & targets
+            aero_idx = aero_idx_map[(wing_id, aoa)]
             
             # === Construct the Data object ===
             data = Data(
-                x=self.X_node[node_idx].clone().detach(),  # (x_hat, y_hat, z_hat), (nx, ny, nz), area_hat, Un, AoA_eff
-                y=self.y_node[node_idx].clone().detach(),  # cp, cfx, cfy, cfz
-                u=self.X_global[aero_idx].unsqueeze(0).clone().detach(),  # global features
-                y_global=self.y_global[aero_idx].unsqueeze(0).clone().detach(),
+                x=self.X_node[node_idx],  # (x_hat, y_hat, z_hat), (nx, ny, nz), area_hat, Un, AoA_eff
+                y=self.y_node[node_idx],  # cp, cfx, cfy, cfz
+                u=self.X_global[aero_idx].unsqueeze(0),  # global features
+                y_global=self.y_global[aero_idx].unsqueeze(0),
                 wing_id=torch.tensor([wing_id], dtype=torch.long),
                 aoa=torch.tensor([aoa], dtype=torch.float32)
             )

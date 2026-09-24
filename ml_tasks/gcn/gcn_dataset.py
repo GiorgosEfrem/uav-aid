@@ -1,6 +1,6 @@
 import torch
 from torch_geometric.data import Data, InMemoryDataset
-from torch_geometric.utils import to_undirected, add_self_loops, coalesce
+from torch_geometric.utils import to_undirected, coalesce
 
 
 ################################## CUSTOM GCN DATASET ##################################
@@ -36,33 +36,48 @@ class WingGCNDataSet(InMemoryDataset):
     def _build_data_object(self):
         data_list = []
         
+        edge_cache = {}
+        
+        field_groups = {
+            key: group.sort_values("Node_ID")
+            for key, group in self.df_fields.groupby(
+                ['Wing_ID', 'AoA'], 
+                sort=False)
+        }
+        
+        aero_idx_map = {
+            (row.Wing_ID, row.AoA): idx
+            for idx, row in self.df_aero[['Wing_ID', 'AoA']].iterrows()
+        }
+        
         for wing_id, aoa in self.keys:
-            mask_fields = (self.df_fields['Wing_ID'] == wing_id) & (self.df_fields['AoA'] == aoa)
-            df_fields_sub = self.df_fields[mask_fields].copy().sort_values('Node_ID')
+            
+            df_fields_sub = field_groups[(wing_id, aoa)]
             node_idx = df_fields_sub.index.tolist()
             
-            # === Global features & targets ===
-            mask_aero = (self.df_aero['Wing_ID'] == wing_id) & (self.df_aero['AoA'] == aoa)
-            aero_idx = self.df_aero.index[mask_aero][0]
+            # Global features & targets
+            aero_idx = aero_idx_map[(wing_id, aoa)]
             
-            # === Edge index from topology ===
-            edge_index = self._build_edge_index(df_fields_sub)
+            # Build topology only once for each wing
+            if wing_id not in edge_cache:
+                edge_cache[wing_id] = self._build_edge_index(df_fields_sub)
+                
+                # Although the mesh is undirected, force undirected edges (mirror edges)
+                edge_cache[wing_id] = to_undirected(edge_cache[wing_id], num_nodes=len(node_idx))
+                
+                # Sanity check for exact duplicate edges. (deduplicate exact (i→j) repeats, it does not remove mirrored edges)
+                edge_cache[wing_id], _ = coalesce(edge_cache[wing_id], edge_attr=None, num_nodes=len(node_idx))
+
+            edge_index = edge_cache[wing_id]    
             
-            # Although the mesh is undirected, force undirected edges (mirror edges)
-            edge_index = to_undirected(edge_index, num_nodes=len(node_idx))
             
-            # No need to add self-loops here, as GCNConv will handle it internally.
-            
-            # Sanity check for exact duplicate edges. (deduplicate exact (i→j) repeats, it does not remove mirrored edges)
-            edge_index, _ = coalesce(edge_index, edge_attr=None, num_nodes=len(node_idx))
-            
-            # === Construct the Data object ===
+            # Construct the Data object
             data = Data(
-                x=self.X_node[node_idx].clone().detach(),  # (x_hat, y_hat, z_hat), (nx, ny, nz), area_hat, Un, AoA_eff
-                y=self.y_node[node_idx].clone().detach(),  # cp, cfx, cfy, cfz
-                u=self.X_global[aero_idx].unsqueeze(0).clone().detach(),  # global features
-                y_global=self.y_global[aero_idx].unsqueeze(0).clone().detach(),
-                edge_index=edge_index.clone().detach(),
+                x=self.X_node[node_idx],
+                y=self.y_node[node_idx],
+                u=self.X_global[aero_idx].unsqueeze(0),
+                y_global=self.y_global[aero_idx].unsqueeze(0),
+                edge_index=edge_index,
                 wing_id=torch.tensor([wing_id], dtype=torch.long),
                 aoa=torch.tensor([aoa], dtype=torch.float32),
             )

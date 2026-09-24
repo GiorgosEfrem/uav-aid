@@ -106,7 +106,7 @@ def plot_global_pred_vs_truth_gcn(
     global_feature_scaler,
     save_path=None):
     
-    model.eval()    
+    model.eval()
     
     global_true = []
     global_pred = []
