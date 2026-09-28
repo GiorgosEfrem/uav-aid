@@ -82,9 +82,12 @@ def build_parent_population(public1000: pd.DataFrame) -> pd.DataFrame:
     operating variables used for selection are wing-level quantities, this
     gives one design-space point per wing.
     """
-    parent = public1000.sort_values(["Wing_ID", "AoA"], kind="mergesort")
-    parent.drop_duplicates(subset="Wing_ID", keep="first")
-    parent.reset_index(drop=True)
+    parent = (
+        public1000
+        .sort_values(["Wing_ID", "AoA"], kind="mergesort")
+        .drop_duplicates(subset="Wing_ID", keep="first")
+        .reset_index(drop=True)
+    )
     
     parent = modify_features(parent)
 
