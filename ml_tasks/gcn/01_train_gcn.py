@@ -1,7 +1,6 @@
 import time
 import pickle as pkl
 import json
-import os
 import sys
 
 from pathlib import Path
@@ -37,8 +36,7 @@ NUM_WORKERS = 4 if torch.cuda.is_available() else 0
 EPOCHS = 120
 
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/gcn/model_files")
-if os.path.exists(MODEL_FOLDER_PATH) == False:
-    os.mkdir(MODEL_FOLDER_PATH)
+MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
 DATASETS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits/")
 
@@ -47,38 +45,42 @@ with open(HYPERPARAMETERS_FILE, "r") as f:
     hp = json.load(f)
 
 PLOT_PATH = MODEL_FOLDER_PATH / "figures"
-if os.path.exists(PLOT_PATH) == False:
-    os.mkdir(PLOT_PATH)
+PLOT_PATH.mkdir(parents=True, exist_ok=True)
 
 # POLAR_PATH = MODEL_FOLDER_PATH / "polars"
-# if os.path.exists(POLAR_PATH) == False:
-#     os.mkdir(POLAR_PATH)
+# POLAR_PATH.mkdir(parents=True, exist_ok=True)
 
 
 # Read feature and target names
 print("\n1. Loading feature and target names...", flush=True)
-with open(os.path.join(MODEL_FOLDER_PATH, "node_features.pkl"), "rb") as f:
+with open(MODEL_FOLDER_PATH / "node_features.pkl", "rb") as f:
     node_features = pkl.load(f)
-with open(os.path.join(MODEL_FOLDER_PATH, "node_targets.pkl"), "rb") as f:
+with open(MODEL_FOLDER_PATH / "node_targets.pkl", "rb") as f:
     node_targets = pkl.load(f)
-with open(os.path.join(MODEL_FOLDER_PATH, "global_features.pkl"), "rb") as f:
+with open(MODEL_FOLDER_PATH / "global_features.pkl", "rb") as f:
     global_features = pkl.load(f)
-with open(os.path.join(MODEL_FOLDER_PATH, "global_targets.pkl"), "rb") as f:
+with open(MODEL_FOLDER_PATH / "global_targets.pkl", "rb") as f:
     global_targets = pkl.load(f)
 print("Done", flush=True)
 
 # Load scalers
 print("\n2. Loading scalers...", flush=True)
-node_feature_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "node_feature_scaler.pth"), map_location=DEVICE)
-node_target_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "node_target_scaler.pth"), map_location=DEVICE)
-global_feature_scaler = torch.load(os.path.join(MODEL_FOLDER_PATH, "global_feature_scaler.pth"), map_location=DEVICE)
+node_feature_scaler = torch.load(MODEL_FOLDER_PATH / "node_feature_scaler.pth")
+node_target_scaler = torch.load(MODEL_FOLDER_PATH / "node_target_scaler.pth")
+global_feature_scaler = torch.load(MODEL_FOLDER_PATH / "global_feature_scaler.pth")
 print("Done", flush=True)
 
 # Load Datasets
 print("\n3. Loading Datasets...", flush=True)
-train_dataset = torch.load(os.path.join(DATASETS_PATH, "train_gcn_custom_dataset.pt"), map_location=DEVICE)
-val_dataset = torch.load(os.path.join(DATASETS_PATH, "val_gcn_custom_dataset.pt"), map_location=DEVICE)
-test_dataset = torch.load(os.path.join(DATASETS_PATH, "test_gcn_custom_dataset.pt"), map_location=DEVICE)
+train_dataset = torch.load(
+    DATASETS_PATH / "train_gcn_custom_dataset.pt"
+)
+val_dataset = torch.load(
+    DATASETS_PATH / "val_gcn_custom_dataset.pt"
+)
+test_dataset = torch.load(
+    DATASETS_PATH / "test_gcn_custom_dataset.pt"
+)
 print("Done", flush=True)
 
 ########################################### BUILD DATALOADERS ###########################################
@@ -110,10 +112,10 @@ model = Wing_GCN_vanilla(
     node_feature_dim=len(node_features),
     node_target_dim=len(node_targets),
     global_feature_dim=len(global_features),
-    encoder_dims=[hp[f"encoder_hidden_dim_{i}"] for i in range(hp["encoder_hidden_layers"])],
+    encoder_dims=[hp[f"encoder_dim_{i}"] for i in range(hp["encoder_layers"])],
     gnn_depth=hp["gnn_depth"],
     dropout_rate=hp["dropout_rate"],
-    decoder_dims=[hp[f"decoder_hidden_dim_{i}"] for i in range(hp["decoder_hidden_layers"])]
+    decoder_dims=[hp[f"decoder_dim_{i}"] for i in range(hp["decoder_layers"])]
 ).to(DEVICE)
 
 
@@ -196,9 +198,9 @@ for epoch in range(1, EPOCHS + 1):
             device=DEVICE,
             is_training_enabled=False,
             lambdas=torch.tensor([hp["lambda_cp"],
-                                hp["lambda_cfx"],
-                                hp["lambda_cfy"],
-                                hp["lambda_cfz"]], dtype=torch.float32),
+                                  hp["lambda_cfx"],
+                                  hp["lambda_cfy"],
+                                  hp["lambda_cfz"]], dtype=torch.float32),
             collect_metrics=True,
             r2_acc=val_r2_acc
         )
@@ -211,10 +213,6 @@ for epoch in range(1, EPOCHS + 1):
     # === Check for best model ===
     if val_epoch_loss < best_val_loss:
         best_val_loss = val_epoch_loss
-        
-        best_model_state = model.state_dict()
-        best_model_path = os.path.join(MODEL_FOLDER_PATH, f'trained_model_state.pth')
-        torch.save(best_model_state, best_model_path)
         
         best_metrics = {
             "epoch": epoch,
@@ -242,10 +240,12 @@ for epoch in range(1, EPOCHS + 1):
             "val_r2_cfz" : float(r2_val['node_micro']['cf_z']),
         }
         
-        best_metrics_path = os.path.join(MODEL_FOLDER_PATH, f'trained_state_results.json')
+        best_metrics_path = MODEL_FOLDER_PATH / 'trained_state_results.json'
         with open(best_metrics_path, "w") as f:
             json.dump(best_metrics, f, indent=4)
-    
+            
+        best_model_state = model.state_dict()
+        
     print(f"--- Training ---", flush=True)
     print(f"Train Total Loss     : {train_epoch_loss:.6f}", flush=True)
     print(f"Train per target loss: cp={train_epoch_per_target_loss[0]:.6f}, cf_x={train_epoch_per_target_loss[1]:.6f}, cf_y={train_epoch_per_target_loss[2]:.6f}, cf_z={train_epoch_per_target_loss[3]:.6f}")
@@ -288,20 +288,25 @@ for epoch in range(1, EPOCHS + 1):
     
     epoch_time_taken = time.time() - epoch_start_time
     print(f"Time to execute epoch: {epoch_time_taken:.2f} sec", flush=True)
-    
+
 print("\nTraining complete!", flush=True)
 print(f"\n[TIMER] Training took: {time.time() - train_time_start:.2f} sec", flush=True)
 
 
+print("\nSaving best model state!", flush=True)
+best_model_path = MODEL_FOLDER_PATH / 'trained_model_state.pth'
+torch.save(best_model_state, best_model_path)
+print("Done", flush=True)    
 
-hist_path = os.path.join(MODEL_FOLDER_PATH, f'training_history.json')
-with open(hist_path, "w") as f:
+
+history_path = MODEL_FOLDER_PATH / 'training_history.json'
+with open(history_path, "w") as f:
     json.dump({
         k: {kk: [to_float(x) for x in vv] for kk, vv in v.items()} if isinstance(v, dict)
         else [to_float(x) for x in v]
         for k, v in history.items()
     }, f, indent=2)
-print("Saved history to:", hist_path)
+print("Saved history to:", history_path)
 
 
 
@@ -322,7 +327,7 @@ with torch.no_grad():
                     history["val_loss"]["cf_y"], 
                     history["val_loss"]["cf_z"]],
         target_names=["cp", "cf_x", "cf_y", "cf_z"],
-        save_path=os.path.join(PLOT_PATH, "loss_history.png")
+        save_path=PLOT_PATH / "loss_history.png"
     )
 
 
@@ -337,66 +342,66 @@ with torch.no_grad():
                        history["val_r2"]["cf_y"], 
                        history["val_r2"]["cf_z"]],
         target_names=["cp", "cf_x", "cf_y", "cf_z"],
-        save_path=os.path.join(PLOT_PATH, "node_target_R2.png")
+        save_path=PLOT_PATH / "node_target_R2.png"
     )
     
     
     
-    # # PREDICTIONS VS TRUTH
-    # plot_node_pred_vs_truth_gcn(
-    #     model=model,
-    #     data_loader=train_loader,
-    #     target_names=node_targets,
-    #     target_scaler=node_target_scaler,
-    #     save_path=os.path.join(PLOT_PATH, "train_node_pred_vs_truth.png")
-    # )
+    # PREDICTIONS VS TRUTH
+    plot_node_pred_vs_truth_gcn(
+        model=model,
+        data_loader=train_loader,
+        target_names=node_targets,
+        target_scaler=node_target_scaler,   
+        save_path=PLOT_PATH / "train_node_pred_vs_truth.png"
+    )
 
-    # plot_global_pred_vs_truth_gcn(
-    #     model=model,
-    #     data_loader=train_loader,
-    #     global_target_names=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     save_path=os.path.join(PLOT_PATH, "train_global_pred_vs_truth.png")
-    # )
-
-
-
-    # plot_node_pred_vs_truth_gcn(
-    #     model=model,
-    #     data_loader=val_loader,
-    #     target_names=node_targets,
-    #     target_scaler=node_target_scaler,
-    #     save_path=os.path.join(PLOT_PATH, "val_node_pred_vs_truth.png")
-    # )
-
-    # plot_global_pred_vs_truth_gcn(
-    #     model=model,
-    #     data_loader=val_loader,
-    #     global_target_names=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     save_path=os.path.join(PLOT_PATH, "val_global_pred_vs_truth.png")
-    # )
+    plot_global_pred_vs_truth_gcn(
+        model=model,
+        data_loader=train_loader,
+        global_target_names=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        save_path=PLOT_PATH / "train_global_pred_vs_truth.png"
+    )
 
 
 
-    # plot_node_pred_vs_truth_gcn(
-    #     model=model,
-    #     data_loader=test_loader,
-    #     target_names=node_targets,
-    #     target_scaler=node_target_scaler,
-    #     save_path=os.path.join(PLOT_PATH, "test_node_pred_vs_truth.png")
-    # )
+    plot_node_pred_vs_truth_gcn(
+        model=model,
+        data_loader=val_loader,
+        target_names=node_targets,
+        target_scaler=node_target_scaler,
+        save_path=PLOT_PATH / "val_node_pred_vs_truth.png"
+    )
 
-    # plot_global_pred_vs_truth_gcn(
-    #     model=model,
-    #     data_loader=test_loader,
-    #     global_target_names=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     save_path=os.path.join(PLOT_PATH, "test_global_pred_vs_truth.png")
-    # )
+    plot_global_pred_vs_truth_gcn(
+        model=model,
+        data_loader=val_loader,
+        global_target_names=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        save_path=PLOT_PATH / "val_global_pred_vs_truth.png"
+    )
+
+
+
+    plot_node_pred_vs_truth_gcn(
+        model=model,
+        data_loader=test_loader,
+        target_names=node_targets,
+        target_scaler=node_target_scaler,
+        save_path=PLOT_PATH / "test_node_pred_vs_truth.png"
+    )
+
+    plot_global_pred_vs_truth_gcn(
+        model=model,
+        data_loader=test_loader,
+        global_target_names=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        save_path=PLOT_PATH / "test_global_pred_vs_truth.png"
+    )
