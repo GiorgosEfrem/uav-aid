@@ -1,0 +1,15 @@
+{
+    "encoder_layers": 2,
+    "encoder_dim_0": 96,
+    "encoder_dim_1": 256,
+    "gnn_depth": 6,
+    "dropout_rate": 0.15,
+    "decoder_layers": 3,
+    "decoder_dim_0": 256,
+    "decoder_dim_1": 128,
+    "decoder_dim_2": 192,
+    "learning_rate": 0.0026816412513343303,
+    "weight_decay": 0.0007923461630350512,
+    "batch_size": 8,
+    "scheduler_factor": 0.7486148687459491
+}
