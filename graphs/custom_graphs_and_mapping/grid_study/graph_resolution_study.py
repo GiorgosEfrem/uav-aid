@@ -321,7 +321,7 @@ if __name__ == "__main__":
             vsp.ClearVSPModel()
             
             # Read the VSP file
-            vsp.ReadVSPFile(VSP_FILE)
+            vsp.ReadVSPFile(str(VSP_FILE))
             
             vsp_wing_geom = vsp.FindGeomsWithName("WingGeom")[0]  # Get the wing geometry ID from OpenVSP
             
