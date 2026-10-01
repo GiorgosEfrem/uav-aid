@@ -270,13 +270,25 @@ if __name__ == "__main__":
     kappa = 3
     
     DATASET_PATH = Path("Z://public_100_wings")
-        
+
     ID = 3457
     folder_path = DATASET_PATH / f"wing_{ID}"
     
-    XML_FILE = os.path.join(folder_path, f"wing_{ID}.xml")
-    VSP_FILE = os.path.join(folder_path, f"wing_{ID}.vsp3")
+    XML_FILE = folder_path / f"wing_{ID}.xml"
+    VSP_FILE = folder_path / f"wing_{ID}.vsp3"
     
+    CFD_MESH_GRAPH_FILE = folder_path / f"wing_{ID}_cfd_mesh_surface_graph.csv"
+    cfd_mesh_graph = pd.read_csv(CFD_MESH_GRAPH_FILE)
+    cfd_mesh_num_nodes = cfd_mesh_graph.shape[0]
+    
+    cfd_mesh_num_edges = set()
+    for node_id, neighbors in zip(cfd_mesh_graph["Node_ID"], cfd_mesh_graph["Connected_Node_IDs"].fillna("")):
+        for neighbor in str(neighbors).split("|"):
+            if neighbor.strip():
+                edge = tuple(sorted((int(node_id), int(neighbor.strip()))))
+                cfd_mesh_num_edges.add(edge)
+    cfd_mesh_num_edges = len(cfd_mesh_num_edges)
+
     # Read geometry from XML
     case_data = read_xml_file(XML_FILE, output_format="dataframe")
     span = np.array(case_data['Geometry']['Span'])
@@ -411,6 +423,8 @@ if __name__ == "__main__":
                     'CL_graph': CL_graph,
                     'CD_graph': CD_graph,
                     'CMy_graph': Cmy_graph,
+                    'CFD_mesh_num_nodes': cfd_mesh_num_nodes,
+                    'CFD_mesh_num_edges': cfd_mesh_num_edges,
                     'CL_CFD': CL_CFD,
                     'CD_CFD': CD_CFD,
                     'CMy_CFD': CMy_CFD,

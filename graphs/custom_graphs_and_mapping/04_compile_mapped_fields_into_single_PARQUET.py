@@ -17,7 +17,7 @@ def sql_string(value):
 
 if __name__ == "__main__":
     DATASET_DIR = Path("Z://public_100_wings")
-    OUTPUT_PARQUET = DATASET_DIR / "compiled_100_mapped_field_data.parquet"
+    OUTPUT_PARQUET = DATASET_DIR / "compiled_200_mapped_field_data.parquet"
 
     id_path_pairs = get_id_path_pairs_from(DATASET_DIR)
     field_data_files = []

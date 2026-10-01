@@ -6,6 +6,7 @@ import duckdb
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
+import pandas as pd
 from scripts.utils import get_id_path_pairs_from
 
 
@@ -18,11 +19,18 @@ def sql_path(path):
 
 if __name__ == "__main__":
     DATASET_DIR = Path("Z://public_100_wings")
-    OUTPUT_PARQUET = DATASET_DIR / "compiled_100_custom_graphs.parquet"
 
+    PUBLIC_IDs_FILE = "data/public_100_ids.csv"
+    public_ids = pd.read_csv(PUBLIC_IDs_FILE)
+
+    OUTPUT_PARQUET = DATASET_DIR / "compiled_200_custom_graphs.parquet"
+    
     id_path_pairs = get_id_path_pairs_from(DATASET_DIR)
-    number_of_input_files = 0
 
+    # Filter the id_path_pairs to include only wings listed in the public IDs file.
+    id_path_pairs = [(wing_id, wing_path) for wing_id, wing_path in id_path_pairs if wing_id in public_ids["Wing_ID"].tolist()]
+    
+    number_of_input_files = 0
     for wing_id, wing_path in id_path_pairs:
         graph_csv = Path(wing_path) / f"custom_graph_{wing_id}.csv"
 

@@ -544,6 +544,7 @@ def plot_graph_polars_vs_aoa(
 
 
 def plot_graph_size_heatmaps(
+    cfd_mesh_graph,
     results_df,
     annotate=True,
     save_path=None,
@@ -773,9 +774,11 @@ def plot_graph_size_slices(
 
 
 
+
+
 if __name__ == "__main__":
     
-    ID = 3457
+    ID = 1
     results_path = Path(f"graphs/custom_graphs_and_mapping/grid_study/wing_{ID}")
     
     results_df = pd.read_csv(results_path / "graph_resolution_study_results.csv")
@@ -783,7 +786,7 @@ if __name__ == "__main__":
     plot_tessellation_error_slices(
         results_df,
         fixed_tess_u_per_m=40,
-        fixed_tess_w=80,
+        fixed_tess_w=100,
         save_path=results_path / "tessellation_error_slices.png"
     )
     
@@ -796,7 +799,7 @@ if __name__ == "__main__":
     plot_graph_polars_vs_aoa(
         results_df,
         fixed_tess_u_per_m=40,
-        fixed_tess_w=80,
+        fixed_tess_w=100,
         save_path_tess_u=results_path / "graph_polars_vs_aoa_tess_u.png",
         save_path_tess_w=results_path / "graph_polars_vs_aoa_tess_w.png",
     )
@@ -811,6 +814,6 @@ if __name__ == "__main__":
     plot_graph_size_slices(
         results_df,
         fixed_tess_u_per_m=40,
-        fixed_tess_w=80,
+        fixed_tess_w=100,
         save_path=results_path / "graph_size_slices.png"
     )

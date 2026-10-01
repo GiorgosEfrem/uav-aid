@@ -207,6 +207,8 @@ def get_graph_from_gmsh(msh_file_path, output_csv_file=None):
 
 
 
+
+
 if __name__ == "__main__":
     
     DATASET_DIRECTORY = Path("Z://public_100_wings")
