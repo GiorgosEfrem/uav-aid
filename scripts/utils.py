@@ -13,12 +13,13 @@ def sweep_zombies():
 
 
 def get_id_path_pairs_from(dataset_dir):
+    """Returns a list of (ID, path) tuples for each wing in the dataset directory."""
     
     id_path_pairs = []
     for entry in os.listdir(dataset_dir):
         if entry.startswith("wing_"):
             ID = entry.split("_")[1]
-            id_path_pairs.append((ID, os.path.join(dataset_dir, entry)))
+            id_path_pairs.append((int(ID), os.path.join(dataset_dir, entry)))
     
     # Sort the list of tuples by ascending ID
     id_path_pairs.sort(key=lambda x: int(x[0]))

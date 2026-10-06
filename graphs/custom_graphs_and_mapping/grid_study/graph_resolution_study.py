@@ -1,6 +1,6 @@
 from pathlib import Path
-import sys
 import os
+import sys
 import csv
 import numpy as np
 import pandas as pd
@@ -271,7 +271,7 @@ if __name__ == "__main__":
     
     DATASET_PATH = Path("Z://public_100_wings")
 
-    ID = 3457
+    ID = 1
     folder_path = DATASET_PATH / f"wing_{ID}"
     
     XML_FILE = folder_path / f"wing_{ID}.xml"
@@ -306,8 +306,7 @@ if __name__ == "__main__":
     CMy_CFD_all = case_data["Results"]["Cm_0"]
                 
     save_folder_path = Path(f"graphs/custom_graphs_and_mapping/grid_study/wing_{ID}")
-    if os.path.exists(save_folder_path) is False:
-        os.makedirs(save_folder_path)
+    save_folder_path.mkdir(parents=True, exist_ok=True)
     
     results_list = []
     

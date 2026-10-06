@@ -6,6 +6,7 @@ import duckdb
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
+import pandas as pd
 from scripts.utils import get_id_path_pairs_from
 from scripts.xml_summary import read_xml_file
 
@@ -17,7 +18,13 @@ def sql_string(value):
 
 if __name__ == "__main__":
     DATASET_DIR = Path("Z://public_100_wings")
-    OUTPUT_PARQUET = DATASET_DIR / "compiled_200_mapped_field_data.parquet"
+
+    NUM_OF_WINGS_TO_COMPILE = 400
+
+    PUBLIC_IDs_FILE = f"data/public_{NUM_OF_WINGS_TO_COMPILE}_ids.csv"
+    public_ids = pd.read_csv(PUBLIC_IDs_FILE)
+    
+    OUTPUT_PARQUET = DATASET_DIR / f"compiled_{NUM_OF_WINGS_TO_COMPILE}_mapped_field_data.parquet"
 
     id_path_pairs = get_id_path_pairs_from(DATASET_DIR)
     field_data_files = []
@@ -28,7 +35,7 @@ if __name__ == "__main__":
 
         case_data = read_xml_file(xml_file, output_format="dataframe")
         simulated_aoas = case_data["Results"]["AoA"].tolist()
-
+        
         for aoa in simulated_aoas:
             field_data_csv = wing_path / f"wing_{wing_id}_aoa_{aoa}_custom_mapped_field_data.csv"
             

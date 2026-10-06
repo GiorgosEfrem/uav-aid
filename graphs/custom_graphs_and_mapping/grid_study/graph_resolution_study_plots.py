@@ -544,7 +544,6 @@ def plot_graph_polars_vs_aoa(
 
 
 def plot_graph_size_heatmaps(
-    cfd_mesh_graph,
     results_df,
     annotate=True,
     save_path=None,
@@ -553,20 +552,20 @@ def plot_graph_size_heatmaps(
     # num_nodes and num_edges are identical for all AoAs
     graph_data = (
         results_df[
-            ["tess_w", "tess_u_per_m", "num_nodes", "num_edges"]
+            ["tess_w", "tess_u_per_m", 
+             "num_nodes", "CFD_mesh_num_nodes", 
+             "num_edges", "CFD_mesh_num_edges"]
         ]
-        .drop_duplicates(
-            subset=["tess_w", "tess_u_per_m"]
-        )
-        .sort_values(
-            ["tess_u_per_m", "tess_w"]
-        )
+        .drop_duplicates(subset=["tess_w", "tess_u_per_m"])
+        .sort_values(["tess_u_per_m", "tess_w"])
     )
     
-    
+    graph_data["node_reduction"] = 100 * (1 - graph_data["num_nodes"] / graph_data["CFD_mesh_num_nodes"])
+    graph_data["edge_reduction"] = 100 * (1 - graph_data["num_edges"] / graph_data["CFD_mesh_num_edges"])
+
     metrics = [
-        ("num_nodes", "Number of nodes"),
-        ("num_edges", "Number of edges"),
+        ("node_reduction", "Node reduction (%)"),
+        ("edge_reduction", "Edge reduction (%)"),
     ]
     
     fig, axes = plt.subplots(
@@ -594,7 +593,7 @@ def plot_graph_size_heatmaps(
             heatmap.values,
             origin="lower",
             aspect="auto",
-            cmap="coolwarm",
+            cmap="coolwarm_r",
         )
         
         

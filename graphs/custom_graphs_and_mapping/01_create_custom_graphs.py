@@ -213,12 +213,17 @@ if __name__ == "__main__":
     
     DATASET_DIRECTORY = Path("Z://public_100_wings")
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
-    
+
     for ID, path in id_path_pairs:
-        
-        print(f"\nProcessing Wing ID: {ID} at path: {path}", flush=True)
+
         folder_path = DATASET_DIRECTORY / f"wing_{ID}"
-    
+
+        # if os.path.exists(os.path.join(folder_path, f"custom_graph_{ID}.msh")):
+        #     print(f"Custom graph for Wing ID: {ID} already exists. Skipping.")
+        #     # print(f"Graph parameters are tess_w={90} and tess_u_per_m={30}.")
+        #     continue
+
+        print(f"\nProcessing Wing ID: {ID} at path: {path}", flush=True)
         XML_FILE = os.path.join(folder_path, f"wing_{ID}.xml")
         VSP_FILE = os.path.join(folder_path, f"wing_{ID}.vsp3")
         
@@ -226,7 +231,7 @@ if __name__ == "__main__":
         xml_dict = read_xml_file(XML_FILE)
         span = np.array(xml_dict['Geometry']['Span'])
         span = np.diff(span, prepend=0)   # Convert cumulative span to section spans
-            
+        
         # Setup OpenVSP environment
         vsp.VSPCheckSetup()
         vsp.VSPRenew()
@@ -241,8 +246,8 @@ if __name__ == "__main__":
         vsp_wing_geom = modify_wing_geometry_rep(
             vsp_wing_geom, 
             power=1.01, 
-            tess_w=110, 
-            tess_u_per_m=40, 
+            tess_w=90, 
+            tess_u_per_m=30, 
             le_clustering=0.075, 
             te_clustering=0.15, 
             in_cluster=0.4, 
@@ -252,6 +257,7 @@ if __name__ == "__main__":
         # Export the surface mesh to GMSH format
         GMSH_FILE = os.path.join(folder_path, f"custom_graph_{ID}.msh")
         vsp.ExportFile(GMSH_FILE, 0, vsp.EXPORT_GMSH)
+        vsp.WriteVSPFile(os.path.join(folder_path, f"custom_graph_{ID}.vsp3"))
         
         # Get the graph data from the GMSH file
         CUSTOM_GRAPH_FILE = os.path.join(folder_path, f"custom_graph_{ID}.csv")
