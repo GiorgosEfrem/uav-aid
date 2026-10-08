@@ -2,8 +2,6 @@ import pandas as pd
 import numpy as np
 import time
 import pickle
-import json
-import os
 import sys
 
 from pathlib import Path
@@ -16,32 +14,35 @@ from sklearn.preprocessing import StandardScaler
 
 import torch
 
-from gcn_dataset import WingGCNDataSet
+from mpnn_dataset import MPNN_DataSet
 
 from ml_tasks.common_utils import set_seed
 
 
+NUM_SAMPLES = 400
 SEED = 42
 set_seed(SEED)
 
-MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/gcn/model_files")
-if os.path.exists(MODEL_FOLDER_PATH) == False:
-    os.mkdir(MODEL_FOLDER_PATH)
+MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
+MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
-DATASETS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits/")
+TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}"
+TRAINED_MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
+
+DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/")
 
 
 
 ########################################### DATA LOADING ###########################################
 print("\n1. Loading datasets...", flush=True)
-train_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_train_data_70.parquet"))
-train_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "custom_graph_fields_train_data_70.parquet"))
+train_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_train_data_{int(round(NUM_SAMPLES * 0.7))}.parquet")
+train_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_train_data_{int(round(NUM_SAMPLES * 0.7))}.parquet")
 
-val_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_val_data_20.parquet"))
-val_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "custom_graph_fields_val_data_20.parquet"))
+val_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_val_data_{int(round(NUM_SAMPLES * 0.2))}.parquet")
+val_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_val_data_{int(round(NUM_SAMPLES * 0.2))}.parquet")
 
-test_aero_df = pd.read_parquet(os.path.join(DATASETS_PATH, "aero_test_data_10.parquet"))
-test_field_df = pd.read_parquet(os.path.join(DATASETS_PATH, "custom_graph_fields_test_data_10.parquet"))
+test_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
+test_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
 print("Done", flush=True)
 
 print(test_field_df.head(), flush=True)
@@ -53,10 +54,21 @@ print("\n2. Spiting sets into features and targets...", flush=True)
 node_features = [
     'x_hat', 'y_hat', 'z_hat', 
     'nx', 'ny', 'nz', 
-    'area_hat', 'Un', 'alpha_eff'
+    'area_hat', 
+    'Un', 'alpha_eff',
+    'Ut_x', 'Ut_y', 'Ut_z',
+    'sin_AoA', 'cos_AoA',
+    'ln_Re'
 ]
 
 node_targets = ['cp', 'cf_x', 'cf_y', 'cf_z']
+
+edge_features = [
+    'rel_x', 'rel_y', 'rel_z', 
+    "edge_length",
+    'dir_x', 'dir_y', 'dir_z', 
+    'normal_dot'
+]
 
 global_features = [
     'b_1', 'b_2', 
@@ -86,19 +98,23 @@ print("Done", flush=True)
 
 
 print("\n3. Saving feature and target list names in pkl files...", flush=True)
-node_features_path = os.path.join(MODEL_FOLDER_PATH, 'node_features.pkl')
+node_features_path = MODEL_FOLDER_PATH / 'node_features.pkl'
 with open(node_features_path, 'wb') as file:
     pickle.dump(node_features, file)
 
-node_targets_path = os.path.join(MODEL_FOLDER_PATH, 'node_targets.pkl')
+node_targets_path = MODEL_FOLDER_PATH / 'node_targets.pkl'
 with open(node_targets_path, 'wb') as file:
     pickle.dump(node_targets, file)
 
-global_features_path = os.path.join(MODEL_FOLDER_PATH, 'global_features.pkl')
+edge_features_path = MODEL_FOLDER_PATH / 'edge_features.pkl'
+with open(edge_features_path, 'wb') as file:
+    pickle.dump(edge_features, file)
+
+global_features_path = MODEL_FOLDER_PATH / 'global_features.pkl'
 with open(global_features_path, 'wb') as file:
     pickle.dump(global_features, file)
     
-global_targets_path = os.path.join(MODEL_FOLDER_PATH, 'global_targets.pkl')
+global_targets_path = MODEL_FOLDER_PATH / 'global_targets.pkl'
 with open(global_targets_path, 'wb') as file:
     pickle.dump(global_targets, file)
 print("Done", flush=True)
@@ -161,13 +177,13 @@ print("Done", flush=True)
 
 
 print("\n6. Saving scalers for latter use...", flush=True)
-node_feature_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'node_feature_scaler.pth')
+node_feature_scaler_path = TRAINED_MODEL_FOLDER_PATH / 'node_feature_scaler.pth'
 torch.save(node_feature_scaler, node_feature_scaler_path)
 
-node_target_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'node_target_scaler.pth')
+node_target_scaler_path = TRAINED_MODEL_FOLDER_PATH / 'node_target_scaler.pth'
 torch.save(node_target_scaler, node_target_scaler_path)
 
-global_feature_scaler_path = os.path.join(MODEL_FOLDER_PATH, 'global_feature_scaler.pth')
+global_feature_scaler_path = TRAINED_MODEL_FOLDER_PATH / 'global_feature_scaler.pth'
 torch.save(global_feature_scaler, global_feature_scaler_path)
 print("Done", flush=True)
 
@@ -199,52 +215,101 @@ print("Done", flush=True)
 ########################################### BUILD TORCH DATASETS ###########################################
 print("\n8. Building Torch datasets...", flush=True)
 dataset_timer = time.time()
-train_dataset = WingGCNDataSet(
+train_dataset = MPNN_DataSet(
     df_fields=train_field_df,
     df_aero=train_aero_df,
     X_node_tensor=X_train_node_tensor, y_node_tensor=y_train_node_tensor,
     X_global_tensor=X_train_global_tensor, y_global_tensor=y_train_global_tensor,
     node_features=node_features, node_targets=node_targets,
+    edge_features=edge_features,
     global_features=global_features, global_targets=global_targets,
 )
 
-val_dataset = WingGCNDataSet(
+val_dataset = MPNN_DataSet(
     df_fields=val_field_df,
     df_aero=val_aero_df,
     X_node_tensor=X_val_node_tensor, y_node_tensor=y_val_node_tensor,
     X_global_tensor=X_val_global_tensor, y_global_tensor=y_val_global_tensor,
     node_features=node_features, node_targets=node_targets,
+    edge_features=edge_features,
     global_features=global_features, global_targets=global_targets,
 )
 
-test_dataset = WingGCNDataSet(
+test_dataset = MPNN_DataSet(
     df_fields=test_field_df,
     df_aero=test_aero_df,
     X_node_tensor=X_test_node_tensor, y_node_tensor=y_test_node_tensor,
     X_global_tensor=X_test_global_tensor, y_global_tensor=y_test_global_tensor,
     node_features=node_features, node_targets=node_targets,
+    edge_features=edge_features,
     global_features=global_features, global_targets=global_targets,
 )
 
 time_taken_to_create_datasets = time.time() - dataset_timer
-print(f"[TIMER] Time taken to create dataloaders: {time_taken_to_create_datasets:.2f} sec", flush=True)
+print(f"[TIMER] Time taken to create datasets: {time_taken_to_create_datasets:.2f} sec", flush=True)
 print("Done", flush=True)
 
 
-print("\n9. Saving Torch datasets...", flush=True)
-torch.save(
-    obj=train_dataset,
-    f=DATASETS_PATH / "train_gcn_custom_dataset.pt"
-)
+print("\n9. Scale edge attributes...", flush=True)
+edge_feature_scaler = StandardScaler()
 
-torch.save(
-    obj=val_dataset,
-    f=DATASETS_PATH / "val_gcn_custom_dataset.pt"
-)
+# Fit using one graph per training wing.
+# partial_fit avoids concatenating all training edges into another array.
+seen_wings = set()
 
-torch.save(
-    obj=test_dataset,
-    f=DATASETS_PATH / "test_gcn_custom_dataset.pt"
-)
+for graph_idx, (wing_id, _) in enumerate(train_dataset.keys):
+    if wing_id in seen_wings:
+        continue
+    
+    edge_attr = train_dataset[graph_idx].edge_attr.numpy()
+    edge_feature_scaler.partial_fit(edge_attr)
+    seen_wings.add(wing_id)
+
+# Apply the same training statistics to all three datasets.
+for dataset in (train_dataset, val_dataset, test_dataset):
+    edge_attr = dataset._data.edge_attr
+    
+    edge_mean = torch.as_tensor(
+        edge_feature_scaler.mean_,
+        dtype=edge_attr.dtype,
+        device=edge_attr.device
+    )
+    
+    edge_scale = torch.as_tensor(
+        edge_feature_scaler.scale_,
+        dtype=edge_attr.dtype,
+        device=edge_attr.device
+    )
+    
+    # StandardScaler transformation, performed in place to save memory.
+    edge_attr.sub_(edge_mean).div_(edge_scale)
+    
+    # Clear cached graph objects after updating collated storage.
+    dataset._data_list = None
+    
+edge_feature_scaler_path = TRAINED_MODEL_FOLDER_PATH / 'edge_feature_scaler.pth'
+torch.save(edge_feature_scaler, edge_feature_scaler_path)
 print("Done", flush=True)
 
+
+
+print("\n10. Saving Torch datasets...", flush=True)
+torch.save(
+    (train_dataset.data, train_dataset.slices),
+    DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_custom_dataset.pt",
+    pickle_protocol=4,
+)
+
+torch.save(
+    (val_dataset.data, val_dataset.slices),
+    DATASETS_PATH / f"val_mpnn_{int(round(NUM_SAMPLES * 0.2))}_custom_dataset.pt",
+    pickle_protocol=4,
+)
+
+torch.save(
+    (test_dataset.data, test_dataset.slices),
+    DATASETS_PATH / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_custom_dataset.pt",
+    pickle_protocol=4,
+)
+
+print("Done", flush=True)

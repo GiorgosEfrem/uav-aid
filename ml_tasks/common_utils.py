@@ -17,6 +17,88 @@ def to_float(x):
 
 
 
+####################################################################
+# ----------------------- CALCULATE LOCAL Re --------------------- #
+####################################################################
+def calculate_local_Re(node_df,
+                       aero_df, 
+                       span_is_projected=True,
+                       x_le_root=0.0):
+    
+    aero = aero_df.set_index(['Wing_ID', 'AoA'], verify_integrity=True)
+    re_x = np.empty(len(node_df), dtype=np.float32)
+    
+    for (wing_id, aoa), idx, in node_df.groupby(['Wing_ID', 'AoA'], sort=False).indices.items():
+        row = aero.loc[(wing_id, aoa)]
+        
+        # Actual section lengths: b_2 is the TOTAL semispan.
+        spans = np.array(
+            [row["b_1"], row["b_2"] - row["b_1"]],
+            dtype=float,
+        )
+        chords = row[["c_1", "c_2", "c_3"]].to_numpy(dtype=float)
+        sweep = np.deg2rad(
+            row[["sweep_1", "sweep_2"]].to_numpy(dtype=float)
+        )
+        twist = np.deg2rad(
+            [0.0, row["twist_1"], row["twist_2"]]
+        )
+    
+        # Convert section span to its y projection if necessary.
+        if span_is_projected:
+            dy = spans
+        else:
+            dihedral = np.deg2rad(
+                row[["dihedral_1", "dihedral_2"]].to_numpy(dtype=float)
+            )
+            dy = spans * np.cos(dihedral)
+
+        y_stations = np.r_[0.0, np.cumsum(dy)]
+        
+        # Quarter-chord x positions at root, kink, and tip.
+        x_c4 = (
+            x_le_root
+            + 0.25 * chords[0]
+            + np.r_[0.0, np.cumsum(spans * np.tan(sweep))]
+        )
+        
+        # Twist about c/4 changes the leading-edge x position.
+        chord_x = chords * np.cos(twist)
+        x_le_stations = x_c4 - 0.25 * chord_x
+
+        nodes = node_df.iloc[idx]
+        x = nodes["x"].to_numpy(dtype=float)
+        y = np.abs(nodes["y"].to_numpy(dtype=float))
+
+        # Prevent np.interp from silently accepting out-of-span nodes.
+        if y.max() > y_stations[-1] + 1e-5 * y_stations[-1]:
+            raise ValueError(
+                f"Wing {wing_id}: node y exceeds the reconstructed "
+                "semispan. Check span convention and geometry settings."
+            )
+            
+        x_le = np.interp(y, y_stations, x_le_stations)
+        local_chord_x = np.interp(y, y_stations, chord_x)
+        dx = x - x_le
+        # Detect substantial geometry mismatch before clipping.
+        if np.any(
+            (dx < -0.02 * local_chord_x)
+            | (dx > 1.02 * local_chord_x)
+        ):
+            raise ValueError(
+                f"Wing {wing_id}: nodes fall outside the reconstructed "
+                "chord. Check origin, twist, and LE/TE blending."
+            )
+
+        # Small negative distances may occur around a twisted rounded LE.
+        dx = np.maximum(dx, 0.0)
+
+        re_x[idx] = (
+            row["Velocity"] * dx / row["KinematicViscosity"]
+        ).astype(np.float32)
+
+    return re_x
+
 
 
 ####################################################################

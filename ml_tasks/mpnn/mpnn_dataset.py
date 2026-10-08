@@ -1,16 +1,20 @@
 import torch
 from torch_geometric.data import Data, InMemoryDataset
-from torch_geometric.utils import to_undirected, coalesce
+from torch_geometric.utils import to_undirected
 
 
-################################## CUSTOM GCN DATASET ##################################
-class WingGCNDataSet(InMemoryDataset):
+
+
+################################## CUSTOM MPNN DATASET ##################################
+class MPNN_DataSet(InMemoryDataset):
+    
     def __init__(self, 
-                 df_fields,
                  df_aero,
+                 df_fields, 
                  X_node_tensor, y_node_tensor,
                  X_global_tensor, y_global_tensor,
                  node_features, node_targets,
+                 edge_features,
                  global_features, global_targets,
                  transform=None, pre_transform=None):
         
@@ -26,17 +30,19 @@ class WingGCNDataSet(InMemoryDataset):
         
         self.node_features = node_features
         self.node_targets = node_targets
+        self.edge_features = edge_features
         self.global_features = global_features
         self.global_targets = global_targets
         
         super().__init__(None, transform, pre_transform)
         self.data, self.slices = self._build_data_object()
-    
+        
     
     def _build_data_object(self):
         data_list = []
         
         edge_cache = {}
+        edge_attr_cache = {}
         
         field_groups = {
             key: group.sort_values("Node_ID")
@@ -60,26 +66,44 @@ class WingGCNDataSet(InMemoryDataset):
             
             # Build topology only once for each wing
             if wing_id not in edge_cache:
-                edge_cache[wing_id] = self._build_edge_index(df_fields_sub)
                 
-                # Although the mesh is undirected, force undirected edges (mirror edges)
-                edge_cache[wing_id] = to_undirected(edge_cache[wing_id], num_nodes=len(node_idx))
+                edge_index_ = self._build_edge_index(df_fields_sub)
+                edge_index_ = to_undirected(edge_index_, num_nodes=len(node_idx))
                 
-                # Sanity check for exact duplicate edges. (deduplicate exact (i→j) repeats, it does not remove mirrored edges)
-                edge_cache[wing_id], _ = coalesce(edge_cache[wing_id], edge_attr=None, num_nodes=len(node_idx))
-
-            edge_index = edge_cache[wing_id]    
+                coords = torch.tensor(
+                    df_fields_sub[['x_hat', 'y_hat', 'z_hat']].values, 
+                    dtype=torch.float32
+                )
+                normals = torch.tensor(
+                    df_fields_sub[['nx', 'ny', 'nz']].values,
+                    dtype=torch.float32
+                )
+                
+                src, dist = edge_index_
+                rel_pos = coords[src] - coords[dist]
+                edge_length = torch.norm(rel_pos, dim=1, keepdim=True)
+                edge_dir = rel_pos / edge_length.clamp_min(1e-12)
+                normal_dot = (normals[src] * normals[dist]).sum(dim=1, keepdim=True)
+                                
+                edge_cache[wing_id] = edge_index_
+                edge_attr_cache[wing_id] = torch.cat(
+                    [rel_pos, 
+                     edge_length, 
+                     edge_dir,
+                     normal_dot], dim=1)
             
+            edge_index = edge_cache[wing_id]
+            edge_attr = edge_attr_cache[wing_id]
             
-            # Construct the Data object
             data = Data(
                 x=self.X_node[node_idx],
                 y=self.y_node[node_idx],
                 u=self.X_global[aero_idx].unsqueeze(0),
                 y_global=self.y_global[aero_idx].unsqueeze(0),
                 edge_index=edge_index,
+                edge_attr=edge_attr,
                 wing_id=torch.tensor([wing_id], dtype=torch.long),
-                aoa=torch.tensor([aoa], dtype=torch.float32),
+                aoa=torch.tensor([aoa], dtype=torch.float32)
             )
             
             data_list.append(data)
@@ -100,7 +124,7 @@ class WingGCNDataSet(InMemoryDataset):
                 for nbr in neighbors.split('|'):
                     if int(nbr) in node_id_to_idx:
                         edge_list.append((node_id_to_idx[src], node_id_to_idx[int(nbr)]))
-
+                        
         if not edge_list:
             return torch.empty((2, 0), dtype=torch.long)
         

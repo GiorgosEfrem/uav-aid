@@ -1,6 +1,7 @@
 import sys
 import torch
 import numpy as np
+# import pickle as pkl
 from collections import defaultdict
 from pathlib import Path
 
@@ -12,14 +13,16 @@ from ml_tasks.common_utils import encode_aoa_scaled, integrate_fields
 
 
 
+
+
 ####################################################################
 # --------------------------- INFER MODEL ------------------------ #
 ####################################################################
 @torch.inference_mode()
-def infer_gcn_model(model, x_node, x_global, edge_index, batch_idx, 
-                    node_feature_scaler,
-                    node_target_scaler,
-                    global_feature_scaler):
+def infer_mpnn_model(model, x_node, x_global, edge_index, edge_attr, batch_idx, 
+                     node_feature_scaler,
+                     node_target_scaler,
+                     global_feature_scaler):
     
     x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
     x_node_std  = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
@@ -31,17 +34,16 @@ def infer_gcn_model(model, x_node, x_global, edge_index, batch_idx,
     x_global_std  = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
     
     with torch.no_grad():
-        node_pred = model(x_node, x_global, edge_index, batch_idx)
-        
+        node_pred = model(x_node, x_global, edge_index, edge_attr, batch_idx)
+                
         global_pred_unsc = integrate_fields(
             x_node, x_node_mean, x_node_std,
             node_pred, y_node_mean, y_node_std,
-            x_global, x_global_mean, x_global_std,
-            batch_idx)
+            x_global, x_global_mean, x_global_std,batch_idx)
         
-        node_pred_unsc = node_target_scaler.inverse_transform(node_pred.detach().cpu().numpy())
+        node_pred_unsc = node_target_scaler.inverse_transform(node_pred.detach().cpu().numpy())    
         global_pred_unsc = global_pred_unsc.detach().cpu().numpy()
-    
+        
     return node_pred_unsc, global_pred_unsc
 
 
@@ -50,7 +52,7 @@ def infer_gcn_model(model, x_node, x_global, edge_index, batch_idx,
 ####################################################################
 # --------------------------- GET CL_max ------------------------- #
 ####################################################################
-def get_CLmax_gcn(
+def get_CLmax_mpnn(
     model,
     dataset,
     node_feature_scaler,
@@ -59,7 +61,6 @@ def get_CLmax_gcn(
     device,
     aoa_node_feature_indices,     # same dict you use in training
     aoa_glob_feature_indices,     # same dict you use in training
-
     aoa_grid_deg=None,            # extended AoA grid for prediction
 ):
     
@@ -108,6 +109,7 @@ def get_CLmax_gcn(
         graph0 = graphs_per_wid[0]
         xn_base = graph0.x.to(device)
         edge_index = graph0.edge_index.to(device)
+        edge_attr = graph0.edge_attr.to(device)
         batch_idx = torch.zeros(xn_base.size(0), 
                                 dtype=torch.long, 
                                 device=device)
@@ -124,21 +126,20 @@ def get_CLmax_gcn(
                 aoa_global_feature_indices=aoa_glob_feature_indices,
                 xg_base_scaled=xg_base.clone(),
                 g_mean=x_global_mean, g_std=x_global_std,
-                aoa_node_feature_indices=aoa_node_feature_indices,
+                aoa_nodal_feature_indices=aoa_node_feature_indices,
                 xn_base_scaled=xn_base.clone(),
                 n_mean=x_node_mean, n_std=x_node_std,
                 batch_index=None
             )
             
-            _, global_pred = infer_gcn_model(
+            _, global_pred = infer_mpnn_model(
                 model,
-                x_node=xn_mod, x_global=xg_mod, 
-                edge_index=edge_index, batch_idx=batch_idx,
+                x_nodal=xn_mod, x_global=xg_mod, edge_index=edge_index, edge_attr=edge_attr, batch_idx=batch_idx,
                 node_feature_scaler=node_feature_scaler,
                 node_target_scaler=node_target_scaler,
                 global_feature_scaler=global_feature_scaler
             )
-            
+               
             cl_preds.append(float(global_pred[0, 0].item()))
         
         cl_preds = np.asarray(cl_preds)

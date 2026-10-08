@@ -1,51 +1,44 @@
-import sys
-from pathlib import Path
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
 
-from gcn_utils import infer_gcn_model
-
-# Add repository root to Python path
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT))
-
-from scripts.plot_config import configure_matplotlib
-
-configure_matplotlib()
+from mpnn_utils import infer_mpnn_model
 
 
 
-def plot_node_pred_vs_truth_gcn(
+def plot_node_pred_vs_truth_mpnn(
     model,
     data_loader,
     target_names,
     target_scaler,
-    save_path=None
-):
+    save_path=None):
+    
     model.eval()
     
-    true = []
-    pred = []
-    
+    true_unsc = []
+    pred_unsc = []
+
     with torch.no_grad():
         device = next(model.parameters()).device
+        
         for batch_data in data_loader:
             x = batch_data.x.to(device)
             y = batch_data.y.to(device)
             u = batch_data.u.to(device)
-            edge_idx = batch_data.edge_index.to(device)
+            edge_index = batch_data.edge_index.to(device)
+            edge_attr = batch_data.edge_attr.to(device)
             batch_idx  = batch_data.batch.to(device)
             
-            node_pred = model(x, u, edge_idx, batch_idx)
+            # Forward pass
+            pred = model(x, u, edge_index, edge_attr, batch_idx)
             
-            true.append(target_scaler.inverse_transform(y.detach().cpu().numpy()))
-            pred.append(target_scaler.inverse_transform(node_pred.detach().cpu().numpy()))
+            true_unsc.append(target_scaler.inverse_transform(y.detach().cpu().numpy()))
+            pred_unsc.append(target_scaler.inverse_transform(pred.detach().cpu().numpy()))
             
     # concatenate along batch dimension
-    true = np.concatenate(true, axis=0)
-    pred = np.concatenate(pred, axis=0)
-    
+    true = np.concatenate(true_unsc, axis=0)
+    pred = np.concatenate(pred_unsc, axis=0)
+
     # node targets pred vs truth plots
     num_targets = len(target_names)
     fig, axes = plt.subplots(
@@ -97,8 +90,7 @@ def plot_node_pred_vs_truth_gcn(
 
 
 
-
-def plot_global_pred_vs_truth_gcn(
+def plot_global_pred_vs_truth_mpnn(
     model,
     data_loader,
     global_target_names,
@@ -118,24 +110,24 @@ def plot_global_pred_vs_truth_gcn(
             u = batch_data.u.to(device)
             y_global = batch_data.y_global.to(device)
             edge_idx = batch_data.edge_index.to(device)
+            edge_attr = batch_data.edge_attr.to(device)
             batch_idx  = batch_data.batch.to(device)
             
-            # Forward pass
-            _, global_pred_unsc = infer_gcn_model(
+            # Forward pass (this function returns an already unscaled prediction)
+            _, global_pred_unsc = infer_mpnn_model(
                 model,
-                x, u, edge_idx, batch_idx,
+                x, u, edge_idx, edge_attr, batch_idx,
                 node_feature_scaler,
                 node_target_scaler,
                 global_feature_scaler
-            ) 
-                        
+            )
+            
             global_true.append(y_global.detach().cpu().numpy())
             global_pred.append(global_pred_unsc)
             
     # concatenate along batch dimension
     global_true = np.concatenate(global_true, axis=0)
     global_pred = np.concatenate(global_pred, axis=0)
-    
     
     # Global targets pred vs truth plots
     num_global_targets = len(global_target_names)
@@ -176,7 +168,7 @@ def plot_global_pred_vs_truth_gcn(
         
         ax.grid(True, alpha=0.3)
         ax.legend(loc="best")
-
+        
     fig.tight_layout()
     fig.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
