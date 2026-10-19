@@ -3,8 +3,7 @@ import numpy as np
 import gc
 
 from pathlib import Path
-from sklearn.model_selection import train_test_split
-
+from common_utils import set_seed
 
 
 # Downcast 64 bit data types to 32 bit to save memory
@@ -16,71 +15,42 @@ def downcast_dtypes(df):
     return df
 
 
-# --- MEMORY OPTIMIZATION 2: Batch-write to CSV to prevent memory spikes ---
-def save_to_csv_in_batches(df, ids, filename, batch_size=50):
-    """Writes a DataFrame to CSV in chunks based on Wing_IDs to avoid OOM errors."""
-    header_written = False
-    
-    for i in range(0, len(ids), batch_size):
-        # Get a small batch of IDs
-        batch_ids = ids[i:i+batch_size]
-        
-        # Filter the dataframe for just this batch
-        chunk = df[df['Wing_ID'].isin(batch_ids)]
-        
-        # Append to CSV (write header only on the first pass)
-        chunk.to_csv(filename, mode='a' if header_written else 'w', 
-                     header=not header_written, index=False)
-        
-        header_written = True
-        
-        # Free memory immediately
-        del chunk
-        gc.collect()
-
-
-
-
 
 if __name__ == "__main__":
     
-    COMPILED_DATA_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/")
+    N_SAMPLES = 400
+    
+    COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
     AERO_DATASET_PATH = Path("/home/e/egiorgosm/uav-aid/data/")
     
-    
-    SPLITS_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_100/data_splits")
-    if not SPLITS_PATH.exists():
-        SPLITS_PATH.mkdir(parents=True, exist_ok=True)
-    
     SEED = 42
-    TRAIN_PERCENTAGE = 0.7
-    VAL_PERCENTAGE = 0.2
-    TEST_PERCENTAGE = 0.1
+    set_seed(SEED)
     
     
     #### Load wing geometry database with high level aero characteristics ####
     print("\n1. Loading already filtered UAV-AID aero database...", flush=True)
-    uav_aid_100_ids = pd.read_csv(AERO_DATASET_PATH / "public_100_ids.csv")
+    uav_aid_public_ids = pd.read_csv(AERO_DATASET_PATH / f"public_{N_SAMPLES}_ids.csv")
     uav_aid_1000 = pd.read_csv(AERO_DATASET_PATH / "uav_aid_1000_wing_polars.csv")
     
     # Filter the 100 available IDs from the full dataset
-    aero_100_df = uav_aid_1000[uav_aid_1000['Wing_ID'].isin(uav_aid_100_ids['Wing_ID'])]
-    aero_100_df = downcast_dtypes(aero_100_df)
+    aero_public_df = uav_aid_1000[uav_aid_1000['Wing_ID'].isin(uav_aid_public_ids['Wing_ID'])]
+    aero_public_df = downcast_dtypes(aero_public_df)
     gc.collect()
     
-    print('Aero DataFrame info:', flush=True)
-    print(f'\tColumns: {aero_100_df.columns}', flush=True)
-    print(f'\tNumber of rows:{len(aero_100_df)}', flush=True)
-    print(f"\tNumber of Unique Wing_IDs: {len(aero_100_df['Wing_ID'].unique())}", flush=True)
+    print('\nAero DataFrame info:', flush=True)
+    print(f'\tColumns: {aero_public_df.columns}', flush=True)
+    print(f'\tNumber of rows:{len(aero_public_df)}', flush=True)
+    print(f"\tNumber of Unique Wing_IDs: {len(aero_public_df['Wing_ID'].unique())}", flush=True)
     print("Done", flush=True)
+    
     
     #### Load the graph data ####
     print('\n2. Loading graph info from Parquet file...', flush=True)
-    graph_data_df = pd.read_parquet(COMPILED_DATA_PATH / 'compiled_100_graphs.parquet')
+    graph_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_custom_graphs.parquet')
     graph_data_df = downcast_dtypes(graph_data_df)
     gc.collect()
     
-    print('Graph DataFrame info:', flush=True)
+    print('\nGraph DataFrame info:', flush=True)
     print(f'\tColumns: {graph_data_df.columns}', flush=True)
     print(f'\tNumber of rows:{len(graph_data_df)}', flush=True)
     print(f"\tNumber of Unique Wing_IDs: {len(graph_data_df['Wing_ID'].unique())}", flush=True)
@@ -89,23 +59,23 @@ if __name__ == "__main__":
 
     #### Load the field data ####
     print('\n3. Loading field-data from Parquet files...', flush=True)
-    field_data_df = pd.read_parquet(COMPILED_DATA_PATH / 'compiled_100_field_data.parquet')
+    field_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_mapped_field_data.parquet')
     field_data_df.columns = ['Wing_ID', 'AoA', 'Node_ID', 'p', 'twx', 'twy', 'twz']
     field_data_df = downcast_dtypes(field_data_df)
     gc.collect()
     
-    print('Field-Data DataFrame info:', flush=True)
+    print('\nField-Data DataFrame info:', flush=True)
     print(f'\tColumns: {field_data_df.columns}', flush=True)
     print(f'\tNumber of rows: {len(field_data_df)}', flush=True)
     print(f'\tNumber of unique Wing IDs: {len(field_data_df["Wing_ID"].unique())}', flush=True)
     print("Done", flush=True)
     
-
+    
     # The Curated Aero dataset is filtered beforehand and some AoAs may have been discarded
     # So we need to make sure that the [Wing_ID, AoA] pairs are consistent between the aero and field-data datasets
     print("\n4. Getting the intersection between the IDs from the UAV-AID dataframe and the field data DataFrame...", flush=True)
     # Get unique (Wing_ID, AoA) pairs from each dataset
-    unique_aero = aero_100_df[['Wing_ID', 'AoA']].drop_duplicates()
+    unique_aero = aero_public_df[['Wing_ID', 'AoA']].drop_duplicates()
     print(f"\tFound {len(unique_aero)} (Wing_ID, AoA) pairs present in the UAV-AID Aero dataset.", flush=True)
 
     unique_field = field_data_df[['Wing_ID', 'AoA']].drop_duplicates()
@@ -123,15 +93,15 @@ if __name__ == "__main__":
     
     # Filter the original dataframes using the validated pairs
     field_data_df = field_data_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'], how='inner')
-    aero_100_df = aero_100_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'], how='inner')
+    aero_public_df = aero_public_df.merge(valid_pairs_df, on=['Wing_ID', 'AoA'], how='inner')
 
     # Cleanup temporary dataframes
     del valid_pairs_df
     gc.collect()
     
     # Check if the unique Wing_IDs in the filtered  DataFrames match the length of the 100 ID set
-    assert len(field_data_df['Wing_ID'].unique()) == 100, f"Field-Data DataFrame does not contain the expected number of unique Wing_IDs! ({len(field_data_df['Wing_ID'].unique())})"
-    assert len(aero_100_df['Wing_ID'].unique()) == 100, f"Aero DataFrame does not contain the expected number of unique Wing_IDs!` ({len(aero_100_df['Wing_ID'].unique())})"
+    assert len(field_data_df['Wing_ID'].unique()) == N_SAMPLES, f"Field-Data DataFrame does not contain the expected number of unique Wing_IDs! ({len(field_data_df['Wing_ID'].unique())})"
+    assert len(aero_public_df['Wing_ID'].unique()) == N_SAMPLES, f"Aero DataFrame does not contain the expected number of unique Wing_IDs!` ({len(aero_public_df['Wing_ID'].unique())})"
     print("Done", flush=True)
     
     
@@ -148,7 +118,7 @@ if __name__ == "__main__":
     del graph_data_df, field_data_df
     gc.collect()
     
-    print("Merged Graph-Fields DataFrame info:", flush=True)
+    print("\nMerged Graph-Fields DataFrame info:", flush=True)
     print(f'\tShape: {graph_fields_merged.shape}', flush=True)
     print(f"\tNumber of Unique Wing_IDs: {len(graph_fields_merged['Wing_ID'].unique())}", flush=True)
     print(f'\tColumns: {graph_fields_merged.columns}', flush=True)
@@ -157,8 +127,9 @@ if __name__ == "__main__":
     print('\nMERGED DATA TAIL:', flush=True)
     print(graph_fields_merged.tail(), flush=True)
     print("Done", flush=True)
-
-
+    
+    
+    
     print("\n6. Checking for NaNs...", flush=True)
     nan_counts = graph_fields_merged.isna().sum()
     total_nans = nan_counts.sum()
@@ -171,30 +142,45 @@ if __name__ == "__main__":
 
 
 
-    print("\n7. Feature Engineering...", flush=True)
+    print("\n7. Global feature engineering...", flush=True)
     # --- 1. AoA & Aero Feature Engineering (Small df, safe to compute normally) ---
-    aero_100_df['AoA_squared'] = aero_100_df['AoA']**2
-    aero_100_df['sin_AoA'] = np.sin(np.deg2rad(aero_100_df['AoA']))
-    aero_100_df['cos_AoA'] = np.cos(np.deg2rad(aero_100_df['AoA']))
-    aero_100_df['sin_AoA_squared'] = aero_100_df['sin_AoA']**2
-    aero_100_df['cos_AoA_squared'] = aero_100_df['cos_AoA']**2
-
-    aero_100_df['q'] = 0.5 * aero_100_df["Density"] * (aero_100_df['Velocity']**2)
-    aero_100_df['ln_Re'] = np.log(aero_100_df['Re'])
-
-
+    aero_public_df['AoA_squared'] = aero_public_df['AoA']**2
+    
+    aero_public_df['sin_AoA'] = np.sin(np.deg2rad(aero_public_df['AoA']))
+    aero_public_df['cos_AoA'] = np.cos(np.deg2rad(aero_public_df['AoA']))
+    
+    aero_public_df['sin_2AoA'] = np.sin(2 * np.deg2rad(aero_public_df['AoA']))
+    aero_public_df['cos_2AoA'] = np.cos(2 * np.deg2rad(aero_public_df['AoA']))
+    
+    aero_public_df['sin_AoA_squared'] = aero_public_df['sin_AoA']**2
+    aero_public_df['cos_AoA_squared'] = aero_public_df['cos_AoA']**2
+    
+    aero_public_df['q'] = 0.5 * aero_public_df["Density"] * (aero_public_df['Velocity']**2)
+    aero_public_df['ln_Re'] = np.log(aero_public_df['Re'])
+    
+    aero_public_df["tr_1"] = aero_public_df["c_2"] / aero_public_df["c_1"]
+    aero_public_df["tr_2"] = aero_public_df["c_3"] / aero_public_df["c_2"]
+    
+    
     # --- 2. Map variables instead of merging (Prevents massive memory duplication) ---
-    print("\tMapping  and q...", flush=True)
-    mac_map = aero_100_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['MAC'].to_dict()
-    q_map = aero_100_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['q'].to_dict()
+    print("\tMapping global parameters for non dimensionalization...", flush=True)
+    mac_map = aero_public_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['MAC'].to_dict()
+    q_map = aero_public_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['q'].to_dict()
+    lnRe_map = aero_public_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['ln_Re'].to_dict()
+    Re_map = aero_public_df.drop_duplicates('Wing_ID').set_index('Wing_ID')['Re'].to_dict()
     
     # Create temporary 32-bit Series for calculations
     mac_series = graph_fields_merged['Wing_ID'].map(mac_map).astype(np.float32)
     q_series = graph_fields_merged['Wing_ID'].map(q_map).astype(np.float32)
+    graph_fields_merged['ln_Re'] = graph_fields_merged['Wing_ID'].map(lnRe_map).astype(np.float32)
+    graph_fields_merged["Re"] = graph_fields_merged['Wing_ID'].map(Re_map).astype(np.float32)
     
-    del mac_map, q_map
+    del mac_map, q_map, lnRe_map, Re_map
     gc.collect()
     
+    
+    
+    print("\n8. Node feature engineering...", flush=True)
     # --- 3. Non-dimensionalize IN PLACE (Drop old columns immediately to save RAM) ---
     print("\tCalculating normalized coordinates...", flush=True)
     graph_fields_merged['x_hat'] = (graph_fields_merged['x'] / mac_series).astype(np.float32)
@@ -212,7 +198,7 @@ if __name__ == "__main__":
     del mac_series
     gc.collect()
     
-    print("\tCalculating flow fields...", flush=True)
+    print("\tCalculating normalized flow field targets...", flush=True)
     graph_fields_merged['cp'] = (graph_fields_merged['p'] / q_series).astype(np.float32)
     graph_fields_merged.drop(columns=['p'], inplace=True)
     
@@ -224,86 +210,51 @@ if __name__ == "__main__":
 
     graph_fields_merged['cf_z'] = (graph_fields_merged['twz'] / (q_series)).astype(np.float32)
     graph_fields_merged.drop(columns=['twz'], inplace=True)
-
+    
     # Free the temporary mapping series
     del q_series
     gc.collect()
-
-
-    # --- 4. Create additional relative nodal flow features ---
-    print("\tCalculating nodal flow features...", flush=True)
+    
+    
+    # --- 4. Create additional relative node flow features ---
+    print("\tCalculating extra node features...", flush=True)
     aoa_rad = np.deg2rad(graph_fields_merged['AoA'].values).astype(np.float32)
     Ux = np.cos(aoa_rad).astype(np.float32)
-    Uy = np.zeros_like(aoa_rad, dtype=np.float32)
+    Uy = np.zeros_like(Ux, dtype=np.float32)  # There is no lateral flow component
     Uz = np.sin(aoa_rad).astype(np.float32)
-
+    
+    graph_fields_merged['sin_AoA'] = Uz.astype(np.float32)
+    graph_fields_merged['cos_AoA'] = Ux.astype(np.float32)
+    
     nx = graph_fields_merged['nx'].values
     ny = graph_fields_merged['ny'].values
     nz = graph_fields_merged['nz'].values
     
     Un = (nx * Ux) + (ny * Uy) + (nz * Uz)
     Un = np.clip(Un, -1.0, 1.0)  # Ensure values are within [-1, 1] to avoid NaNs in arccos
+    
     graph_fields_merged['Un'] = Un.astype(np.float32)
     graph_fields_merged['alpha_eff'] = np.rad2deg(np.arccos(Un)).astype(np.float32)
+    
+    # Tangential projection of the unit freestream vector
+    graph_fields_merged['Ut_x'] = (Ux - Un * nx).astype(np.float32)
+    graph_fields_merged['Ut_y'] = (Uy - Un * ny).astype(np.float32)
+    graph_fields_merged['Ut_z'] = (Uz - Un * nz).astype(np.float32)
     
     del aoa_rad, Ux, Uy, Uz, nx, ny, nz, Un
     gc.collect()
     print("Done", flush=True)
     
-    
     # Downcast the newly engineered features before saving
-    aero_100_df = downcast_dtypes(aero_100_df)
+    aero_public_df = downcast_dtypes(aero_public_df)
     graph_fields_merged = downcast_dtypes(graph_fields_merged)
     gc.collect()
     
     
     
-    #### Split graphs into train and val sets ####
-    print("\n8. Splitting into train, val, and test sets...", flush=True)
-    # Get UAV-AIDs unique wing IDs because we want to split the data based on unique wings, not individual rows
-    # This ensures that the same wing does not appear in both training and validation/test sets, which could lead to data leakage and overfitting.
-    total_IDs = aero_100_df['Wing_ID'].unique()
     
-    train_ids, val_test_ids = train_test_split(
-       total_IDs, 
-        test_size=(1-TRAIN_PERCENTAGE), 
-        random_state=SEED
-    )
-    val_ids, test_ids = train_test_split(
-        val_test_ids, 
-        test_size=TEST_PERCENTAGE/(TEST_PERCENTAGE+VAL_PERCENTAGE), 
-        random_state=SEED
-    )
-    
-    # Now, we can create the actual train, validation, and test DataFrames by filtering the original DataFrame based on the split wing IDs.
-    aero_train_df = aero_100_df[aero_100_df['Wing_ID'].isin(train_ids)]
-    aero_val_df   = aero_100_df[aero_100_df['Wing_ID'].isin(val_ids)]
-    aero_test_df  = aero_100_df[aero_100_df['Wing_ID'].isin(test_ids)]
-    
-    graph_fields_train_df = graph_fields_merged[graph_fields_merged['Wing_ID'].isin(train_ids)]
-    graph_fields_val_df   = graph_fields_merged[graph_fields_merged['Wing_ID'].isin(val_ids)]
-    graph_fields_test_df  = graph_fields_merged[graph_fields_merged['Wing_ID'].isin(test_ids)]
-    print("Done", flush=True)
-    
-    
-    #### Save sets to CSV ####
-    print("\n5. Saving sets to CSV...", flush=True)
-    pd.DataFrame(train_ids, columns=['Wing_ID']).to_csv(SPLITS_PATH / f"train_ids_{int(100*TRAIN_PERCENTAGE)}.csv", index=False)
-    pd.DataFrame(val_ids, columns=['Wing_ID']).to_csv(SPLITS_PATH   / f"val_ids_{int(100*VAL_PERCENTAGE)}.csv", index=False)
-    pd.DataFrame(test_ids, columns=['Wing_ID']).to_csv(SPLITS_PATH  / f"test_ids_{int(100*TEST_PERCENTAGE)}.csv", index=False)
-    
-    
-    aero_train_df.to_parquet(SPLITS_PATH / f"aero_train_data_{int(100*TRAIN_PERCENTAGE)}.parquet", index=False)
-    aero_val_df.to_parquet(SPLITS_PATH   / f"aero_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
-    aero_test_df.to_parquet(SPLITS_PATH  / f"aero_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
-    
-    graph_fields_train_df.to_parquet(SPLITS_PATH / f"custom_graph_fields_train_data_{int(100*TRAIN_PERCENTAGE)}.parquet", index=False)
-    graph_fields_val_df.to_parquet(SPLITS_PATH   / f"custom_graph_fields_val_data_{int(100*VAL_PERCENTAGE)}.parquet", index=False)
-    graph_fields_test_df.to_parquet(SPLITS_PATH  / f"custom_graph_fields_test_data_{int(100*TEST_PERCENTAGE)}.parquet", index=False)
-    print("Done", flush=True)
-    
-    del aero_100_df, graph_fields_merged
-    gc.collect()
-    
+    print("\n9. Saving engineered features to Parquet...", flush=True)
+    aero_public_df.to_parquet(COMPILED_DATA_PATH / f"aero_data_engineered_{N_SAMPLES}.parquet", index=False)
+    graph_fields_merged.to_parquet(COMPILED_DATA_PATH / f"custom_graph_fields_data_engineered_{N_SAMPLES}.parquet", index=False)
     print("\nFiles saved successfully!", flush=True)
     
