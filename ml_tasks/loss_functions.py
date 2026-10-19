@@ -62,7 +62,19 @@ def MSE_edge_loss(y_pred: torch.Tensor,
 
 
 
-
+def Cf_tangency_loss(cf_pred, normals, batch_idx, cf_ref):
+    """
+    cf_pred:   [N, 3] unstandardized friction coefficients
+    normals:   [N, 3] unstandardized unit normals
+    batch_idx: [N] graph index
+    cf_ref:    fixed positive scalar from training data
+    """
+    normal_cf = (cf_pred * normals).sum(dim=-1)
+    
+    node_loss = (normal_cf / cf_ref).square()
+    graph_loss = scatter_mean(node_loss, batch_idx, dim=0)
+    
+    return graph_loss.mean()
 
 
 
@@ -137,17 +149,4 @@ def MSE_edge_loss(y_pred: torch.Tensor,
 #     return total_loss, per_target_loss
 
 
-
-
-
-# # def Cf_tangency_loss(Cf_pred_unscaled, 
-# #                      normal_unscaled, 
-# #                      batch_idx):
-    
-# #     normals = F.normalize(normal_unscaled, p=2, dim=1)
-
-# #     dot_product = (Cf_pred_unscaled * normals).sum(dim=1)
-# #     per_graph_loss = scatter_mean(dot_product.square(), batch_idx, dim=0)
-
-# #     return per_graph_loss.mean()
 
