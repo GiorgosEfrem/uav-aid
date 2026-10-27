@@ -52,13 +52,14 @@ def train_mpnn(model,
         
         # node data losses
         (node_loss_batch, 
-         per_target_loss_batch) = MSE_node_loss(
+         node_per_target_loss_batch) = MSE_node_loss(
              y_pred=pred, 
              y_true=y_true,
              weights=lambdas,
              batch_idx=batch_idx)
         
-        edge_loss_batch, _ = MSE_edge_loss(
+        (edge_loss_batch, 
+         edge_per_target_loss_batch) = MSE_edge_loss(
              y_pred=pred, 
              y_true=y_true,
              batch_idx=batch_idx,
@@ -87,7 +88,7 @@ def train_mpnn(model,
         node_loss += node_loss_batch.item() * n_graphs
         edge_loss += edge_loss_batch.item() * n_graphs
         epoch_per_target_loss += (
-            per_target_loss_batch.detach().cpu().numpy() * n_graphs
+            (node_per_target_loss_batch + edge_per_target_loss_batch).detach().cpu().numpy() * n_graphs
         )   # not weighted
         
         epoch_graph_count += n_graphs

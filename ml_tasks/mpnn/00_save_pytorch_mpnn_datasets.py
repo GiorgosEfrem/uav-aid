@@ -1,25 +1,21 @@
 import pandas as pd
-import numpy as np
 import time
 import pickle
 import sys
+import torch
 
+from sklearn.preprocessing import StandardScaler
 from pathlib import Path
 
 # Add repository root to Python path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from sklearn.preprocessing import StandardScaler
-
-import torch
-
 from mpnn_dataset import MPNN_DataSet
-
 from ml_tasks.common_utils import set_seed
 
 
-NUM_SAMPLES = 400
+NUM_SAMPLES = 200
 SEED = 42
 set_seed(SEED)
 
@@ -45,7 +41,6 @@ test_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_test_data_{int(round(NUM_S
 test_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
 print("Done", flush=True)
 
-print(test_field_df.head(), flush=True)
 
 
 ########################################### FEATURE - TARGET SPLIT ###########################################
@@ -72,16 +67,14 @@ edge_features = [
 
 global_features = [
     'b_1', 'b_2', 
-    'c_1', 'c_2', 'c_3', 
+    'tr_1', 'tr_2', 
     'sweep_1', 'sweep_2', 
     'twist_1', 'twist_2', 
-    'dihedral_1', 'dihedral_2', 
+    'dihedral_1', 'dihedral_2',  
     'MAC', 'AR', 'RefSurface', 
-    'AoA', 'AoA_squared', 'sin_AoA', 'cos_AoA', 'sin_AoA_squared', 'cos_AoA_squared',
-    'Velocity', 'Re', 'ln_Re', 'Ma', 'q',
-    'lv_11', 'lv_12', 'lv_13', 'lv_14', 'lv_15', 'lv_16', 'lv_17', 'lv_18', 
-    'lv_21', 'lv_22', 'lv_23', 'lv_24', 'lv_25', 'lv_26', 'lv_27', 'lv_28',
-    'lv_31', 'lv_32', 'lv_33', 'lv_34', 'lv_35', 'lv_36', 'lv_37', 'lv_38',
+    'AoA', 'cos_AoA', 'sin_2AoA', 'sin_AoA_squared', 
+    'Re', 'Ma', 
+    'Velocity', 'q'
 ]
 
 global_targets = ['CL', 'CD', 'Cm_0']
@@ -122,34 +115,34 @@ print("Done", flush=True)
 
 
 ########################################### Clip extreme Cf outliers ###########################################
-print("\n4. Clipping extreme CFD outliers in node targets...")
-print("Train Max Cp:", np.abs(y_train_node['cp']).max())
-print("Val Max Cp:", np.abs(y_val_node['cp']).max())
-print("Test Max Cp:", np.abs(y_test_node['cp']).max())
+# print("\n4. Clipping extreme CFD outliers in node targets...")
+# print("Train Max Cp:", np.abs(y_train_node['cp']).max())
+# print("Val Max Cp:", np.abs(y_val_node['cp']).max())
+# print("Test Max Cp:", np.abs(y_test_node['cp']).max())
 
-print("Train Max Cf_x:", np.abs(y_train_node['cf_x']).max())
-print("Val Max Cf_x:", np.abs(y_val_node['cf_x']).max())
-print("Test Max Cf_x:", np.abs(y_test_node['cf_x']).max())
+# print("Train Max Cf_x:", np.abs(y_train_node['cf_x']).max())
+# print("Val Max Cf_x:", np.abs(y_val_node['cf_x']).max())
+# print("Test Max Cf_x:", np.abs(y_test_node['cf_x']).max())
 
-print("Train Max Cf_y:", np.abs(y_train_node['cf_y']).max())
-print("Val Max Cf_y:", np.abs(y_val_node['cf_y']).max())
-print("Test Max Cf_y:", np.abs(y_test_node['cf_y']).max())
+# print("Train Max Cf_y:", np.abs(y_train_node['cf_y']).max())
+# print("Val Max Cf_y:", np.abs(y_val_node['cf_y']).max())
+# print("Test Max Cf_y:", np.abs(y_test_node['cf_y']).max())
 
-print("Train Max Cf_z:", np.abs(y_train_node['cf_z']).max())
-print("Val Max Cf_z:", np.abs(y_val_node['cf_z']).max())
-print("Test Max Cf_z:", np.abs(y_test_node['cf_z']).max())
+# print("Train Max Cf_z:", np.abs(y_train_node['cf_z']).max())
+# print("Val Max Cf_z:", np.abs(y_val_node['cf_z']).max())
+# print("Test Max Cf_z:", np.abs(y_test_node['cf_z']).max())
 
-for col in ['cp', 'cf_x', 'cf_y', 'cf_z']:
-    # Find the 99.9th percentile of the absolute values to use as a safe physical limit
-    limit = np.percentile(np.abs(y_train_node[col]), 99.9)
+# for col in ['cp', 'cf_x', 'cf_y', 'cf_z']:
+#     # Find the 99.9th percentile of the absolute values to use as a safe physical limit
+#     limit = np.percentile(np.abs(y_train_node[col]), 99.9)
     
-    # Clip train and test sets to this limit
-    y_train_node[col] = np.clip(y_train_node[col], -limit, limit)
-    y_val_node[col] = np.clip(y_val_node[col], -limit, limit)
-    y_test_node[col] = np.clip(y_test_node[col], -limit, limit)
+#     # Clip train and test sets to this limit
+#     y_train_node[col] = np.clip(y_train_node[col], -limit, limit)
+#     y_val_node[col] = np.clip(y_val_node[col], -limit, limit)
+#     y_test_node[col] = np.clip(y_test_node[col], -limit, limit)
     
-    print(f"Clipped {col} to +/- {limit:.4f}")
-print("Done", flush=True)
+#     print(f"Clipped {col} to +/- {limit:.4f}")
+# print("Done", flush=True)
 
 
 
@@ -250,11 +243,11 @@ print(f"[TIMER] Time taken to create datasets: {time_taken_to_create_datasets:.2
 print("Done", flush=True)
 
 
-print("\n9. Scale edge attributes...", flush=True)
-edge_feature_scaler = StandardScaler()
 
 # Fit using one graph per training wing.
 # partial_fit avoids concatenating all training edges into another array.
+print("\n9. Scale edge attributes...", flush=True)
+edge_feature_scaler = StandardScaler()
 seen_wings = set()
 
 for graph_idx, (wing_id, _) in enumerate(train_dataset.keys):
@@ -311,5 +304,4 @@ torch.save(
     DATASETS_PATH / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_custom_dataset.pt",
     pickle_protocol=4,
 )
-
 print("Done", flush=True)

@@ -3,37 +3,38 @@ import pickle as pkl
 import json
 import sys
 
+import torch
+from torch_geometric.loader import DataLoader
+from torch_geometric.data import InMemoryDataset
+
 from pathlib import Path
 
 # Add repository root to Python path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-import torch
-from torch_geometric.loader import DataLoader
-from torch_geometric.data import InMemoryDataset
-
 from mpnn_model import MPNN_model
 from mpnn_training_function import train_mpnn
+from mpnn_utils import infer_mpnn_model
+from mpnn_plots import plot_node_pred_vs_truth_mpnn, plot_global_pred_vs_truth_mpnn
 
 from ml_tasks.common_utils import (set_seed,
                                    to_float,
                                    init_r2_acc,
+                                   update_r2_acc,
                                    finalize_r2)
-
 from ml_tasks.common_plots import plot_losses, plot_r2_scores
-from mpnn_plots import plot_node_pred_vs_truth_mpnn, plot_global_pred_vs_truth_mpnn
+from ml_tasks.loss_functions import MSE_node_loss, MSE_edge_loss
 
 
 
-NUM_SAMPLES = 400
+NUM_SAMPLES = 200
 SEED = 42
 set_seed(SEED)
 
 DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
 print(f"\nUsing device: {DEVICE}", flush=True)
 
-NUM_WORKERS = 4 if torch.cuda.is_available() else 0
 EPOCHS = 120
 
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
@@ -71,7 +72,7 @@ print("Done", flush=True)
 
 
 # Load Datasets
-print("\n3. Loading Datasets...", flush=True)
+print("\n2. Loading Datasets...", flush=True)
 train_data, train_slices = torch.load(
     DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_custom_dataset.pt",
     weights_only=False,
@@ -98,7 +99,7 @@ test_dataset.slices = test_slices
 print("Done", flush=True)
 
 
-print("\n4. Creating graph dataloaders...", flush=True)
+print("\n3. Creating graph dataloaders...", flush=True)
 train_loader = DataLoader(
     train_dataset, 
     batch_size=hp["batch_size"],
@@ -121,7 +122,7 @@ print("Done", flush=True)
 
 
 ################################## INITIALIZE THE MODEL ##################################
-print("\n5. Initializing the model, optimizer and scheduler...", flush=True)
+print("\n4. Initializing the model, optimizer and scheduler...", flush=True)
 model = MPNN_model(
     node_features=node_features,
     node_encoder_dims=[hp[f"node_encoder_dim_{i}"] 
@@ -163,7 +164,7 @@ print("Done", flush=True)
 
 ################################## TRAIN THE MODEL ##################################
 train_time_start = time.time()
-print("\n6. Training the model....", flush=True)
+print("\n5. Training the model....", flush=True)
 
 history = {
     "train_total_loss": [],
@@ -209,12 +210,13 @@ for epoch in range(1, EPOCHS + 1):
              scheduler=None,
              device= DEVICE,
              is_training_enabled=True,
-             lambda_node=1.0,
-             lambda_edge=1.0,
+             lambda_node=hp["lambda_node"],
+             lambda_edge=hp["lambda_edge"],
              lambdas=torch.tensor([hp["lambda_cp"],
                                    hp["lambda_cfx"],
                                    hp["lambda_cfy"],
-                                   hp["lambda_cfz"]], dtype=torch.float32),
+                                   hp["lambda_cfz"]], 
+                                  dtype=torch.float32),
              collect_metrics=True,
              r2_acc=train_r2_acc
         )
@@ -234,12 +236,13 @@ for epoch in range(1, EPOCHS + 1):
              scheduler=scheduler,
              device= DEVICE,
              is_training_enabled=False,
-             lambda_node=1.0,
-             lambda_edge=1.0,
+             lambda_node=hp["lambda_node"],
+             lambda_edge=hp["lambda_edge"],
              lambdas=torch.tensor([hp["lambda_cp"],
                                    hp["lambda_cfx"],
                                    hp["lambda_cfy"],
-                                   hp["lambda_cfz"]], dtype=torch.float32),
+                                   hp["lambda_cfz"]], 
+                                  dtype=torch.float32),
              collect_metrics=True,
              r2_acc=val_r2_acc
         )
@@ -340,16 +343,11 @@ for epoch in range(1, EPOCHS + 1):
     epoch_time_taken = time.time() - epoch_start_time
     print(f"Time to execute epoch: {epoch_time_taken:.2f} sec", flush=True)
 
-    
 print("\nTraining complete!", flush=True)
 print(f"\n[TIMER] Training took: {time.time() - train_time_start:.2f} sec", flush=True)
 
 
 print("\nSaving best model state!", flush=True)
-best_metrics_path = TRAINED_MODEL_FOLDER_PATH / 'trained_state_results.json'
-with open(best_metrics_path, "w") as f:
-    json.dump(best_metrics, f, indent=4)
-
 best_model_path = TRAINED_MODEL_FOLDER_PATH / 'trained_model_state.pth'
 torch.save(best_model_state, best_model_path)
 print("Done", flush=True)    
@@ -367,10 +365,112 @@ print("Saved history to:", history_path)
 
 
 
-################################## PLOTS ##################################
+
+
+
+################################## TEST & PLOTS ##################################
 model.load_state_dict(best_model_state)
 model.eval()
+
+# INFER ON TEST SET
+with torch.inference_mode():
+    
+    # Initialize r2 accumulators
+    test_r2_acc = init_r2_acc(DEVICE, n_global=None, n_node=len(node_targets))
+    
+    test_loss = 0.0
+    test_node_loss = 0.0
+    test_edge_loss = 0.0
+    test_per_target_loss = 0.0
+    test_graph_count = 0
+    
+    for batch_data in test_loader:
+        
+        x_node = batch_data.x.to(DEVICE)
+        x_global = batch_data.u.to(DEVICE)
+        y_true = batch_data.y.to(DEVICE)
+        edge_idx = batch_data.edge_index.to(DEVICE)
+        edge_attr = batch_data.edge_attr.to(DEVICE)
+        batch_idx = batch_data.batch.to(DEVICE)
+        n_graphs = batch_data.num_graphs
+        
+        # Forward pass the batch
+        node_pred, _ = infer_mpnn_model(
+            model, 
+            x_node, x_global, 
+            edge_idx, edge_attr, 
+            batch_idx,
+            predict_global_targets=False
+        )
+        
+        # Compute R2
+        update_r2_acc(test_r2_acc,
+                      y_global_pred=None, y_global_true=None,
+                      y_node_pred=node_pred.detach(), y_node_true=y_true,
+                      batch_index=batch_idx)
+        
+        # Compute losses
+        (node_loss_batch, 
+         node_per_target_loss_batch) = MSE_node_loss(
+            y_pred=node_pred, 
+            y_true=y_true,
+            weights=torch.tensor([hp["lambda_cp"],
+                                  hp["lambda_cfx"],
+                                  hp["lambda_cfy"],
+                                  hp["lambda_cfz"]], 
+                                 dtype=torch.float32,
+                                 device=DEVICE),
+            batch_idx=batch_idx
+        )
+        (edge_loss_batch, 
+         edge_per_target_loss_batch) = MSE_edge_loss(
+            y_pred=node_pred, 
+            y_true=y_true,
+            edge_index=edge_idx, batch_idx=batch_idx,
+            weights=torch.tensor([hp["lambda_cp"],
+                                  hp["lambda_cfx"],
+                                  hp["lambda_cfy"],
+                                  hp["lambda_cfz"]], 
+                                 dtype=torch.float32,
+                                 device=DEVICE)
+        )
+        total_loss_batch = (hp["lambda_node"] *  node_loss_batch) + (hp["lambda_edge"] * edge_loss_batch)
+        
+        test_loss += total_loss_batch.item() * n_graphs
+        test_node_loss += node_loss_batch.item() * n_graphs
+        test_edge_loss += edge_loss_batch.item() * n_graphs
+        test_per_target_loss += (
+            (node_per_target_loss_batch + edge_per_target_loss_batch)
+        ).detach().cpu().numpy() * n_graphs
+        test_graph_count += n_graphs
+    
+    test_loss /= test_graph_count
+    test_node_loss /= test_graph_count
+    test_edge_loss /= test_graph_count
+    test_per_target_loss /= test_graph_count
+    
+    test_r2 = finalize_r2(test_r2_acc)
+    
+    best_metrics["test_total_loss"] = float(test_loss)
+    best_metrics["test_node_loss"] = float(test_node_loss)
+    best_metrics["test_edge_loss"] = float(test_edge_loss)
+    best_metrics["test_loss_cp"] = float(test_per_target_loss[0])
+    best_metrics["test_loss_cfx"] = float(test_per_target_loss[1])
+    best_metrics["test_loss_cfy"] = float(test_per_target_loss[2])
+    best_metrics["test_loss_cfz"] = float(test_per_target_loss[3])
+    best_metrics["test_r2_cp"] = float(test_r2["node_micro"]["cp"])
+    best_metrics["test_r2_cfx"] = float(test_r2["node_micro"]["cf_x"])
+    best_metrics["test_r2_cfy"] = float(test_r2["node_micro"]["cf_y"])
+    best_metrics["test_r2_cfz"] = float(test_r2["node_micro"]["cf_z"])
+    
+    best_metrics_path = TRAINED_MODEL_FOLDER_PATH / 'trained_state_results.json'
+    with open(best_metrics_path, "w") as f:
+        json.dump(best_metrics, f, indent=4)
+
+
+# PLOTS
 with torch.no_grad():
+    
     # LOSSES
     plot_losses(
         train_losses=[history["train_loss"]["cp"], 
@@ -393,6 +493,7 @@ with torch.no_grad():
         target_names=["node_loss", "edge_loss"],
         save_path=PLOT_PATH / "node_edge_loss_history.png"
     )
+    
     
     # R2
     plot_r2_scores(

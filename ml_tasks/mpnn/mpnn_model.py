@@ -121,6 +121,7 @@ class MPNN_model(nn.Module):
             for _ in range(mpnn_depth)
         ])
         
+        
         #### Node Decoder ####
         node_decoder_layers = []
         in_dim = node_encoder_dims[-1] + len(global_features)
@@ -143,6 +144,9 @@ class MPNN_model(nn.Module):
         for mp_layer in self.mpnn_layers:
             x = x + mp_layer(x, edge_index, e)
         
-        y = self.node_embedding_decoder(torch.cat([x, u[batch_idx]], dim=1))
+        fused = torch.cat([x, u[batch_idx]], dim=1)
+        # fused = F.layer_norm(input=fused, normalized_shape=fused.size()[1:])
+        
+        y = self.node_embedding_decoder(fused)
         
         return y

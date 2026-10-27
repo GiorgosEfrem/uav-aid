@@ -43,17 +43,19 @@ def objective(
         #### OPTIMIZATION CONSTANTS ####
         LAMBDAS_NODE = torch.tensor([1.0, 1.0, 1.0, 1.0], 
                                     dtype=torch.float32)
-        AGGR = "add"  # Aggregation method for message passing
+        LAMBDA_NODE = 1.0
+        LAMBDA_EDGE = 1.0
         
         #### OPTIMIZATION PARAMETERS ####
-        node_encoder_num_layers = trial.suggest_int("node_encoder_layers", 1, 3)
+        node_encoder_num_layers = trial.suggest_int("node_encoder_layers", 1, 2)
         node_encoder_dims = [trial.suggest_categorical(f"node_encoder_dim_{i}", [32, 64, 96, 128, 192, 256])
                              for i in range(node_encoder_num_layers)]
         
-        edge_encoder_num_layers = trial.suggest_int("edge_encoder_layers", 1, 3)
+        edge_encoder_num_layers = trial.suggest_int("edge_encoder_layers", 1, 2)
         edge_encoder_dims = [trial.suggest_categorical(f"edge_encoder_dim_{i}", [32, 64, 96, 128, 192, 256])
                              for i in range(edge_encoder_num_layers)]
         
+        aggregator = trial.suggest_categorical("aggr", ["add", "mean"])
         mpnn_depth = trial.suggest_int("mpnn_depth", 2, 6)
         message_hidden_dim = trial.suggest_categorical("message_hidden_dim", [32, 64, 96, 128, 192, 256])
         update_hidden_dim = trial.suggest_categorical("update_hidden_dim", [32, 64, 96, 128, 192, 256])
@@ -65,8 +67,8 @@ def objective(
                              for i in range(node_decoder_num_layers)]
         
         #### ADAM PARAMETERS ####
-        learning_rate = trial.suggest_float("learning_rate", 3e-5, 3e-3, log=True)
-        weight_decay = trial.suggest_float("weight_decay", 1e-7, 1e-3, log=True)
+        learning_rate = trial.suggest_float("learning_rate", 1e-4, 5e-3, log=True)
+        weight_decay = trial.suggest_float("weight_decay", 1e-6, 3e-3, log=True)
         batch_size = trial.suggest_categorical("batch_size", [4, 8, 16, 32])
         
         #### SCHEDULER PARAMETERS ####
@@ -103,7 +105,7 @@ def objective(
             mpnn_depth=mpnn_depth,
             message_hidden_dim=message_hidden_dim,
             update_hidden_dim=update_hidden_dim,
-            aggr=AGGR,
+            aggr=aggregator,
             dropout_rate=dropout_rate,
             
             node_decoder_dims=node_decoder_dims,
@@ -137,10 +139,6 @@ def objective(
             "train_loss_cf_x": None,
             "train_loss_cf_y": None,
             "train_loss_cf_z": None,
-            "train_r2_cp": None, 
-            "train_r2_cf_x": None,
-            "train_r2_cf_y": None,
-            "train_r2_cf_z": None,  
             
             "val_total_loss": None,
             "val_node_loss": None,
@@ -149,6 +147,12 @@ def objective(
             "val_loss_cf_x": None,
             "val_loss_cf_y": None,
             "val_loss_cf_z": None,
+            
+            "train_r2_cp": None, 
+            "train_r2_cf_x": None,
+            "train_r2_cf_y": None,
+            "train_r2_cf_z": None,  
+            
             "val_r2_cp": None, 
             "val_r2_cf_x": None,
             "val_r2_cf_y": None,
@@ -156,7 +160,6 @@ def objective(
         }
         
         best_val_loss = float('inf')
-        best_epoch = None
         
         try:
             
@@ -166,21 +169,14 @@ def objective(
                 print(f"\n=== Epoch {epoch}/{EPOCHS} ===", flush=True)
                 
                 # Initialize r2 accumulators
-                train_r2_acc = init_r2_acc(
-                    DEVICE, 
-                    n_node=len(node_targets),
-                    n_global=None
-                )
-                val_r2_acc = init_r2_acc(
-                    DEVICE,
-                    n_node=len(node_targets),
-                    n_global=None
-                )
-                                        
+                train_r2_acc = init_r2_acc(DEVICE, n_node=len(node_targets), n_global=None)
+                val_r2_acc = init_r2_acc(DEVICE, n_node=len(node_targets), n_global=None)
+                
                 
                 # === TRAIN ===
                 with torch.enable_grad():
                     model.train()
+                    
                     (train_epoch_loss,
                      train_node_loss,
                      train_edge_loss,
@@ -201,21 +197,22 @@ def objective(
                 # === VALIDATION ===
                 with torch.no_grad():
                     model.eval()
+                    
                     (val_epoch_loss,
                      val_node_loss,
                      val_edge_loss,
                      val_epoch_per_target_loss) = train_mpnn(
-                        model=model,
-                        dataloader=val_loader,
-                        optimizer=optimizer,
-                        scheduler=scheduler,
-                        device=DEVICE,
-                        is_training_enabled=False,
-                        lambda_node=LAMBDA_NODE,
-                        lambda_edge=LAMBDA_EDGE,
-                        lambdas=LAMBDAS_NODE,
-                        collect_metrics=True,
-                        r2_acc=val_r2_acc
+                         model=model,
+                         dataloader=val_loader,
+                         optimizer=optimizer,
+                         scheduler=scheduler,
+                         device=DEVICE,
+                         is_training_enabled=False,
+                         lambda_node=LAMBDA_NODE,
+                         lambda_edge=LAMBDA_EDGE,
+                         lambdas=LAMBDAS_NODE,
+                         collect_metrics=True,
+                         r2_acc=val_r2_acc
                     )
                 
                 # Finalize R2 per epoch
@@ -242,7 +239,6 @@ def objective(
                 epoch_time_taken = time.time() - epoch_start_time
                 print(f"Time taken to execute epoch: {epoch_time_taken:.2f} sec", flush=True)
                 
-                
                 # Report to Optuna
                 trial.report(val_epoch_loss, step=epoch-1)
                 
@@ -252,43 +248,43 @@ def objective(
                 
                 if val_epoch_loss < best_val_loss:
                     best_val_loss = val_epoch_loss
-                    best_epoch = epoch
                     
                     # Save best metrics at that point
                     best_metrics = {
                         "epoch": epoch,
                         
                         "train_total_loss": train_epoch_loss,
-                        "train_node_loss" : train_node_loss,
-                        "train_edge_loss" : train_edge_loss,
+                        "train_node_loss": train_node_loss,
+                        "train_edge_loss": train_edge_loss,
                         "train_loss_cp": train_epoch_per_target_loss[0],
                         "train_loss_cf_x": train_epoch_per_target_loss[1],
                         "train_loss_cf_y": train_epoch_per_target_loss[2],
                         "train_loss_cf_z": train_epoch_per_target_loss[3],
+                        
+                        "val_total_loss": val_epoch_loss,
+                        "val_node_loss": val_node_loss,
+                        "val_edge_loss": val_edge_loss,
+                        "val_loss_cp": val_epoch_per_target_loss[0],
+                        "val_loss_cf_x": val_epoch_per_target_loss[1],
+                        "val_loss_cf_y": val_epoch_per_target_loss[2],
+                        "val_loss_cf_z": val_epoch_per_target_loss[3],
+                        
                         "train_r2_cp": r2_train['node_micro']['cp'],
                         "train_r2_cf_x": r2_train['node_micro']['cf_x'],
                         "train_r2_cf_y": r2_train['node_micro']['cf_y'],
                         "train_r2_cf_z": r2_train['node_micro']['cf_z'],
                         
-                        "val_total_loss": val_epoch_loss,
-                        "val_node_loss" : val_node_loss,
-                        "val_edge_loss" : val_edge_loss,
-                        "val_loss_cp": val_epoch_per_target_loss[0],
-                        "val_loss_cf_x": val_epoch_per_target_loss[1],
-                        "val_loss_cf_y": val_epoch_per_target_loss[2],
-                        "val_loss_cf_z": val_epoch_per_target_loss[3],
                         "val_r2_cp": r2_val['node_micro']['cp'],
                         "val_r2_cf_x": r2_val['node_micro']['cf_x'],
                         "val_r2_cf_y": r2_val['node_micro']['cf_y'],
                         "val_r2_cf_z": r2_val['node_micro']['cf_z'],
                     }
                     
-                
+                # Set user attributes for Optuna trial
                 for metric, value in best_metrics.items():
                     trial.set_user_attr(metric, float(value))
             
             print("\nTraining complete!", flush=True)    
-            print(f"Best epoch: {best_epoch}", flush=True)
             print(f"[TIMER] Trial took: {time.time() - train_time_start:.2f} sec", flush=True)
             
             return best_val_loss
@@ -315,21 +311,22 @@ if __name__ == "__main__":
     
     NUM_SAMPLES = 200
     SEED = 42
+    # Seed is set in the objective function for each trial
     
     DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
     print(f"\nUsing device: {DEVICE}", flush=True)
-
-    EPOCHS = 120
-
+    
+    EPOCHS = 100
+    
     MODEL_FOLDER_PATH = REPO_ROOT / "ml_tasks/mpnn/model_files"
     MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
     
     OPTIMIZATION_FOLDER_PATH = MODEL_FOLDER_PATH / "optimization"
     OPTIMIZATION_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
-        
+    
     DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits")
-
-
+    
+    
     # Read feature and target names
     print("\n1. Loading feature and target names...", flush=True)
     with open(MODEL_FOLDER_PATH / "node_features.pkl", "rb") as f:
@@ -343,29 +340,10 @@ if __name__ == "__main__":
     with open(MODEL_FOLDER_PATH / "global_targets.pkl", "rb") as f:
         global_targets = pkl.load(f)
     print("Done", flush=True)
-
-    # Load scalers
-    print("\n2. Loading scalers...", flush=True)
-    node_feature_scaler = torch.load(
-        MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}" / "node_feature_scaler.pth",
-        weights_only=False
-    )
-    node_target_scaler = torch.load(
-        MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}" / "node_target_scaler.pth",
-        weights_only=False
-    )
-    edge_feature_scaler = torch.load(
-        MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}" / "edge_feature_scaler.pth",
-        weights_only=False
-    )
-    global_feature_scaler = torch.load(
-        MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}" / "global_feature_scaler.pth",
-        weights_only=False
-    )
-    print("Done", flush=True)
+    
     
     # Load Datasets
-    print("\n3. Loading Datasets...", flush=True)
+    print("\n2. Loading Datasets...", flush=True)
     train_data, train_slices = torch.load(
         DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_custom_dataset.pt",
         weights_only=False,
@@ -381,30 +359,19 @@ if __name__ == "__main__":
     val_dataset = InMemoryDataset()
     val_dataset.data = val_data
     val_dataset.slices = val_slices
-
-    test_data, test_slices = torch.load(
-        DATASETS_PATH / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_custom_dataset.pt",
-        weights_only=False,
-    )
-    test_dataset = InMemoryDataset()
-    test_dataset.data = test_data
-    test_dataset.slices = test_slices
     print("Done", flush=True)
-
-
     
     
-
     optuna_file = "sqlite:///" + str(OPTIMIZATION_FOLDER_PATH / "optuna_mpnn_study.db")
     study_name = "base_MPNN_hyperparameter_optimization"
-
+    
     os.environ.setdefault("OPTUNA_SQLITE_JOURNAL_MODE", "WAL")
     os.environ.setdefault("OPTUNA_SQLITE_BUSY_TIMEOUT",  "30000")
     
     
     TOTAL_TARGET_TRIALS = 200
     EXPLORATION_TRIALS = 25
-
+    
     sampler = TPESampler(
         seed=SEED,
         n_startup_trials=EXPLORATION_TRIALS, 
@@ -413,7 +380,7 @@ if __name__ == "__main__":
     
     base_pruner = MedianPruner(
         n_startup_trials=EXPLORATION_TRIALS,
-        n_warmup_steps=20,   # Do not prune before epoch 20
+        n_warmup_steps=25,   # Do not prune before epoch 25
         interval_steps=5,   # Check every 5 epochs
         n_min_trials=5,   # require enough peer trials at that step
     )
@@ -455,6 +422,7 @@ if __name__ == "__main__":
             trial,
             node_features=node_features,
             node_targets=node_targets,
+            edge_features=edge_features,
             global_features=global_features,
             train_dataset=train_dataset,
             val_dataset=val_dataset,
@@ -463,15 +431,15 @@ if __name__ == "__main__":
         show_progress_bar=True,
         catch=torch.cuda.OutOfMemoryError
     )
-
-    print("Best_Trial:")
-    print(study.best_trial.params)
+    
+    print("Best Trial:", flush=True)
+    print(study.best_trial.params, flush=True)
 
 
     optimal_params_path = OPTIMIZATION_FOLDER_PATH / 'optimal_mpnn_hyperparameters.json'
     with open(optimal_params_path, 'w') as f:
         json.dump(study.best_trial.params, f, indent=4)
-
+        
 
     # Create a DataFrame from trial results
     records = []
@@ -486,6 +454,4 @@ if __name__ == "__main__":
 
     # Save to CSV
     df.to_csv(OPTIMIZATION_FOLDER_PATH / 'optimization_results.csv', index=False)
-    print("Saved Optuna results")
-
-
+    print("Saved Optuna results", flush=True)

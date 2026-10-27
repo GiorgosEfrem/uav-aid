@@ -117,6 +117,7 @@ def plot_global_pred_vs_truth_mpnn(
             _, global_pred_unsc = infer_mpnn_model(
                 model,
                 x, u, edge_idx, edge_attr, batch_idx,
+                
                 node_feature_scaler,
                 node_target_scaler,
                 global_feature_scaler

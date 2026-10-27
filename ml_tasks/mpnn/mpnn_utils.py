@@ -19,32 +19,43 @@ from ml_tasks.common_utils import encode_aoa_scaled, integrate_fields
 # --------------------------- INFER MODEL ------------------------ #
 ####################################################################
 @torch.inference_mode()
-def infer_mpnn_model(model, x_node, x_global, edge_index, edge_attr, batch_idx, 
-                     node_feature_scaler,
-                     node_target_scaler,
-                     global_feature_scaler):
-    
-    x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
-    x_node_std  = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
-    
-    y_node_mean = torch.tensor(node_target_scaler.mean_, dtype=torch.float32, device=x_node.device)
-    y_node_std  = torch.tensor(node_target_scaler.scale_, dtype=torch.float32, device=x_node.device)
-    
-    x_global_mean = torch.tensor(global_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
-    x_global_std  = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
+def infer_mpnn_model(model, 
+                     x_node, x_global, 
+                     edge_idx, edge_attr, 
+                     batch_idx, 
+                     predict_global_targets: bool=False,
+                     node_feature_scaler=None, 
+                     node_target_scaler=None,
+                     global_feature_scaler=None):
     
     with torch.no_grad():
-        node_pred = model(x_node, x_global, edge_index, edge_attr, batch_idx)
-                
-        global_pred_unsc = integrate_fields(
-            x_node, x_node_mean, x_node_std,
-            node_pred, y_node_mean, y_node_std,
-            x_global, x_global_mean, x_global_std,batch_idx)
+        model.eval()
         
-        node_pred_unsc = node_target_scaler.inverse_transform(node_pred.detach().cpu().numpy())    
-        global_pred_unsc = global_pred_unsc.detach().cpu().numpy()
+        node_pred = model(x_node, x_global, edge_idx, edge_attr, batch_idx)
         
-    return node_pred_unsc, global_pred_unsc
+        if predict_global_targets:
+            x_node_mean = torch.tensor(node_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
+            x_node_std  = torch.tensor(node_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
+            
+            y_node_mean = torch.tensor(node_target_scaler.mean_, dtype=torch.float32, device=x_node.device)
+            y_node_std  = torch.tensor(node_target_scaler.scale_, dtype=torch.float32, device=x_node.device)
+            
+            x_global_mean = torch.tensor(global_feature_scaler.mean_, dtype=torch.float32, device=x_node.device)
+            x_global_std  = torch.tensor(global_feature_scaler.scale_, dtype=torch.float32, device=x_node.device)
+            
+            global_pred = integrate_fields(
+                x_node, x_node_mean, x_node_std,
+                node_pred, y_node_mean, y_node_std,
+                x_global, x_global_mean, x_global_std,
+                batch_idx
+            )
+            
+            global_pred = global_pred.detach().cpu().numpy()
+        
+        else:
+            global_pred = None
+        
+    return node_pred, global_pred
 
 
 
@@ -134,7 +145,10 @@ def get_CLmax_mpnn(
             
             _, global_pred = infer_mpnn_model(
                 model,
-                x_nodal=xn_mod, x_global=xg_mod, edge_index=edge_index, edge_attr=edge_attr, batch_idx=batch_idx,
+                x_node=xn_mod, x_global=xg_mod, 
+                edge_idx=edge_index, edge_attr=edge_attr, 
+                batch_idx=batch_idx,
+                predict_global_targets=True,
                 node_feature_scaler=node_feature_scaler,
                 node_target_scaler=node_target_scaler,
                 global_feature_scaler=global_feature_scaler
