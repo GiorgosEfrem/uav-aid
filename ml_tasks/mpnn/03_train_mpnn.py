@@ -28,7 +28,7 @@ from ml_tasks.loss_functions import MSE_node_loss, MSE_edge_loss
 
 
 
-NUM_SAMPLES = 200
+NUM_SAMPLES = 100    # 100, 200, 400, 500
 SEED = 42
 set_seed(SEED)
 

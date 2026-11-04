@@ -15,7 +15,7 @@ from mpnn_dataset import MPNN_DataSet
 from ml_tasks.common_utils import set_seed
 
 
-NUM_SAMPLES = 200
+NUM_SAMPLES = 100    # 100, 200, 400, 500
 SEED = 42
 set_seed(SEED)
 

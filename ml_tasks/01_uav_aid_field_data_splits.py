@@ -9,7 +9,7 @@ from common_utils import set_seed
 
 if __name__ == "__main__":
     
-    N_SAMPLES = 400
+    N_SAMPLES = 100    # 100, 200, 400, 500
     
     COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
     

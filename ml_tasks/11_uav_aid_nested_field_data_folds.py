@@ -16,7 +16,7 @@ from common_utils import set_seed
 BASE_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem")
 DATASET_SIZES = [100, 200, 400]
 N_FOLDS = 5
-SEED = 42
+SEED = 47
 
 rng = np.random.default_rng(SEED)
 previous_ids = np.array([], dtype=int)

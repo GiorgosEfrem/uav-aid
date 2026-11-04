@@ -18,7 +18,7 @@ def downcast_dtypes(df):
 
 if __name__ == "__main__":
     
-    N_SAMPLES = 400
+    N_SAMPLES = 100    # 100, 200, 400, 500
     
     COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
     AERO_DATASET_PATH = Path("/home/e/egiorgosm/uav-aid/data/")
@@ -77,7 +77,7 @@ if __name__ == "__main__":
     # Get unique (Wing_ID, AoA) pairs from each dataset
     unique_aero = aero_public_df[['Wing_ID', 'AoA']].drop_duplicates()
     print(f"\tFound {len(unique_aero)} (Wing_ID, AoA) pairs present in the UAV-AID Aero dataset.", flush=True)
-
+    
     unique_field = field_data_df[['Wing_ID', 'AoA']].drop_duplicates()
     print(f"\tFound {len(unique_field)} (Wing_ID, AoA) pairs present in the field-data DataFrame.", flush=True)
     
@@ -249,8 +249,6 @@ if __name__ == "__main__":
     aero_public_df = downcast_dtypes(aero_public_df)
     graph_fields_merged = downcast_dtypes(graph_fields_merged)
     gc.collect()
-    
-    
     
     
     print("\n9. Saving engineered features to Parquet...", flush=True)
