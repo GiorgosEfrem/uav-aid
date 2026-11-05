@@ -41,13 +41,21 @@ print("Done", flush=True)
 #### Feature Engineering ####
 print("\n3. Feature Engineering...", flush=True)
 uav_aid_df['AoA_squared'] = uav_aid_df['AoA']**2
+
 uav_aid_df['sin_AoA'] = np.sin(np.deg2rad(uav_aid_df['AoA']))
 uav_aid_df['cos_AoA'] = np.cos(np.deg2rad(uav_aid_df['AoA']))
+
+uav_aid_df['sin_2AoA'] = np.sin(2 * np.deg2rad(uav_aid_df['AoA']))
+uav_aid_df['cos_2AoA'] = np.cos(2 * np.deg2rad(uav_aid_df['AoA']))
+
 uav_aid_df['sin_AoA_squared'] = uav_aid_df['sin_AoA']**2
 uav_aid_df['cos_AoA_squared'] = uav_aid_df['cos_AoA']**2
 
 uav_aid_df['q'] = 0.5 * uav_aid_df['Density'] * (uav_aid_df['Velocity']**2)
 uav_aid_df['ln_Re'] = np.log(uav_aid_df['Re'])
+
+uav_aid_df["tr_1"] = uav_aid_df["c_2"] / uav_aid_df["c_1"]
+uav_aid_df["tr_2"] = uav_aid_df["c_3"] / uav_aid_df["c_2"]
 print("Done", flush=True)
 
 
