@@ -174,7 +174,7 @@ def plot_yplus_boxplot_by_aoa(
 
 if __name__ == "__main__":
 
-    # CSV_PATH = Path("./data/processed_database.csv")    # Not available in the public release
+    # CSV_PATH = Path("./data/processed_5572_wing_polars.csv")    # Not available in the public release
     
     # We can use the public wing-AoA CSV as a demo
     CSV_PATH = Path("./data/uav_aid_1000_wing_polars.csv")

@@ -219,9 +219,11 @@ def plot_median_lift_polars_by_stall_status(
 # =============================================================================
 
 if __name__ == "__main__":
-
+    
+    # INPUT_CSV = Path("./data/processed_5572_wing_polars.csv")     # This is not available in the public release
+    
     INPUT_CSV = Path("./data/uav_aid_1000_wing_polars.csv")
-
+    
     OUTPUT_DIR = Path("./figures_tables/chapter_73")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 

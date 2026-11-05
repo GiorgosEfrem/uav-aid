@@ -184,11 +184,11 @@ def plot_aerodynamic_envelope(
 if __name__ == "__main__":
     
     
-    # from filters import (filter_convergence, 
-    #                      filter_mean_yplus, 
-    #                      filter_coefficient_outliers)
+    from filters import (filter_convergence, 
+                         filter_mean_yplus, 
+                         filter_coefficient_outliers)
     
-    # INPUT_CSV = Path("./data/processed_filtered_database.csv")   # This is not publicly available
+    # INPUT_CSV = Path("./data/processed_5572_wing_polars.csv")   # This is not publicly available
     INPUT_CSV = Path("./data/uav_aid_1000_wing_polars.csv")
     
     OUTPUT_DIR = Path("./figures_tables/chapter_71")

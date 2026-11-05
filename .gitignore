@@ -239,3 +239,4 @@ venv/
 # Operating-system files
 .DS_Store
 Thumbs.db
+data/processed_5572_wing_polars.csv

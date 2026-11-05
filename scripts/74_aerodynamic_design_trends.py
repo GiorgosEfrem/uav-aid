@@ -349,9 +349,11 @@ def plot_quantile_envelope(
 # =============================================================================
 
 if __name__ == "__main__":
-
+    
+    # INPUT_CSV = Path("./data/processed_5572_wing_polars.csv")     # This is not available in the public release
+    
     INPUT_CSV = Path("./data/uav_aid_1000_wing_polars.csv")
-
+    
     OUTPUT_DIR = Path("./figures_tables/chapter_74")
     OUTPUT_DIR.mkdir(
         parents=True,
