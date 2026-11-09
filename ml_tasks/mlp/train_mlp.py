@@ -54,17 +54,13 @@ if os.path.exists(PLOT_PATH) == False:
 POLAR_PATH = MODEL_FOLDER_PATH / "polars"
 if os.path.exists(POLAR_PATH) == False:
     os.mkdir(POLAR_PATH)
-    
+
 
 
 ########################################### DATA LOADING ###########################################
 print("\n1. Loading datasets...", flush=True)
 train_df = pd.read_csv(os.path.join(DATASETS_PATH, "train_data_700.csv"))
 val_df = pd.read_csv(os.path.join(DATASETS_PATH, "val_data_200.csv"))
-
-# Concatenate train and val sets for final training
-train_df = pd.concat([train_df, val_df], ignore_index=True)
-
 test_df = pd.read_csv(os.path.join(DATASETS_PATH, "test_data_100.csv"))
 print("Done", flush=True)
 
@@ -76,6 +72,7 @@ print("\n2. Spiting sets into features and targets...", flush=True)
 features = [
     'b_1', 'b_2', 
     'c_1', 'c_2', 'c_3', 
+    # 'c_1', 'tr_1', 'tr_2', 
     'sweep_1', 'sweep_2', 
     'twist_1', 'twist_2', 
     'dihedral_1', 'dihedral_2',
@@ -83,13 +80,16 @@ features = [
     'lv_21', 'lv_22', 'lv_23', 'lv_24', 'lv_25', 'lv_26', 'lv_27', 'lv_28',
     'lv_31', 'lv_32', 'lv_33', 'lv_34', 'lv_35', 'lv_36', 'lv_37', 'lv_38', 
     'MAC', 'AR', 'RefSurface', 
-    'AoA', 'AoA_squared', 'sin_AoA', 'cos_AoA', 'sin_AoA_squared', 'cos_AoA_squared',
-    'Velocity', 'Re', 'ln_Re', 'Ma', 'q'
+    'AoA', 'cos_AoA', 'sin_2AoA', 'sin_AoA_squared', 
+    'Re', #'lnRe', 
+    'Ma',
+    'Velocity', # 'q'
 ]
 
 targets = ['CL', 'CD', 'Cm_0']
 
 X_train, y_train = train_df[features], train_df[targets]
+X_val, y_val = val_df[features], val_df[targets]
 X_test, y_test = test_df[features], test_df[targets]
 print("Done", flush=True)
 
@@ -110,10 +110,12 @@ print("Done", flush=True)
 print("\n4. Scaling features and targets...", flush=True)
 feature_scaler = StandardScaler()
 X_train_scaled = feature_scaler.fit_transform(X_train)
+X_val_scaled = feature_scaler.transform(X_val)
 X_test_scaled  = feature_scaler.transform(X_test)
 
 target_scaler  = StandardScaler()
 y_train_scaled = target_scaler.fit_transform(y_train)
+y_val_scaled  = target_scaler.transform(y_val)
 y_test_scaled  = target_scaler.transform(y_test)
 print("Done", flush=True)
 
@@ -136,9 +138,11 @@ print("Done", flush=True)
 ########################################### BUILD TENSORS ###########################################
 print("\n6. Build feature/target tensors on DEVICE...", flush=True)
 X_train_tensor = torch.tensor(X_train_scaled, dtype=torch.float32, device=DEVICE)
+X_val_tensor  = torch.tensor(X_val_scaled, dtype=torch.float32, device=DEVICE)
 X_test_tensor  = torch.tensor(X_test_scaled, dtype=torch.float32, device=DEVICE)
 
 y_train_tensor = torch.tensor(y_train_scaled, dtype=torch.float32, device=DEVICE)
+y_val_tensor  = torch.tensor(y_val_scaled, dtype=torch.float32, device=DEVICE)
 y_test_tensor  = torch.tensor(y_test_scaled, dtype=torch.float32, device=DEVICE)
 print("Done", flush=True)
 
@@ -146,6 +150,7 @@ print("Done", flush=True)
 ########################################### BUILD TORCH DATASETS ###########################################
 print("\n7. Building Torch datasets...", flush=True)
 train_dataset = MLP_Dataset(feat_df=train_df, x=X_train_tensor, y=y_train_tensor)
+val_dataset = MLP_Dataset(feat_df=val_df, x=X_val_tensor, y=y_val_tensor)
 test_dataset = MLP_Dataset(feat_df=test_df, x=X_test_tensor, y=y_test_tensor)
 print("Done", flush=True)
 
@@ -156,6 +161,9 @@ print("\n8. Creating mlp dataloaders...", flush=True)
 train_loader = DataLoader(train_dataset, 
                           batch_size=hp["batch_size"],
                           shuffle=True)
+val_loader = DataLoader(val_dataset,
+                        batch_size=hp["batch_size"],
+                        shuffle=False)
 test_loader = DataLoader(test_dataset,
                         batch_size=hp["batch_size"],
                         shuffle=False)
@@ -193,7 +201,6 @@ print("\n10. Training the model....", flush=True)
 
 history = {
     "train_total_loss": [],
-    
     "val_total_loss": [],
     
     "train_loss": {"CL": [], "CD": [], "CM0": []},
@@ -206,7 +213,6 @@ history = {
 
 best_val_loss = float('inf')
 best_model_state = None
-
 
 for epoch in range(1, EPOCHS + 1):
     
@@ -235,13 +241,14 @@ for epoch in range(1, EPOCHS + 1):
     
     
     # === VALIDATION ===
-    model.eval()
     with torch.no_grad():
+        model.eval()
+        
         (val_epoch_loss,
          val_epoch_per_target_loss,
          val_epoch_r2) = train_mlp(
              model=model,
-             dataloader=test_loader,
+             dataloader=val_loader,
              optimizer=optimizer,
              scheduler=scheduler,
              device= DEVICE,
@@ -257,12 +264,9 @@ for epoch in range(1, EPOCHS + 1):
     if val_epoch_loss < best_val_loss:
         best_val_loss = val_epoch_loss
         
-        best_model_state = model.state_dict()
-        best_model_path = os.path.join(MODEL_FOLDER_PATH, f'trained_model_state.pth')
-        torch.save(best_model_state, best_model_path)
-        
         best_metrics = {
             "epoch": epoch,
+            
             "train_loss":    float(train_epoch_loss),
             "train_loss_CL": float(train_epoch_per_target_loss[0]),
             "train_loss_CD": float(train_epoch_per_target_loss[1]),
@@ -282,11 +286,11 @@ for epoch in range(1, EPOCHS + 1):
             "val_r2_CM": float(val_epoch_r2[2])
         }
         
-        best_metrics_path = os.path.join(MODEL_FOLDER_PATH, f'trained_state_results.json')
-        with open(best_metrics_path, "w") as f:
-            json.dump(best_metrics, f, indent=4)
-            
-            
+        best_model_state = {
+            name: tensor.detach().cpu().clone()
+            for name, tensor in model.state_dict().items()
+        }
+       
     
     print(f"--- Training ---", flush=True)
     print(f"Train Total Loss     : {train_epoch_loss:.6f}", flush=True)
@@ -296,14 +300,13 @@ for epoch in range(1, EPOCHS + 1):
     print(f"Val per target loss: CL={val_epoch_per_target_loss[0]:.6f}, CD={val_epoch_per_target_loss[1]:.6f}, CM={val_epoch_per_target_loss[2]:.6f}")
     print(flush=True)
     
-    
     print(f"--- R2 Scores ---", flush=True)
     print(f"Train R² : CL={train_epoch_r2[0]:.3f}, CD={train_epoch_r2[1]:.3f}, CM0={train_epoch_r2[2]:.3f}")
     print(f"Val   R² : CL={val_epoch_r2[0]:.3f}, CD={val_epoch_r2[1]:.3f}, CM0={val_epoch_r2[2]:.3f}")
     
+    
     # === Scalar losses ===
     history["train_total_loss"].append(to_float(train_epoch_loss))
-    
     history["val_total_loss"].append(to_float(val_epoch_loss))
     
     # === MSE per target ===
@@ -330,7 +333,10 @@ for epoch in range(1, EPOCHS + 1):
 print("\nTraining complete!", flush=True)
 print(f"\n[TIMER] Training took: {time.time() - train_time_start:.2f} sec", flush=True)
 
-
+print("\nSaving best model state!", flush=True)
+best_model_path = MODEL_FOLDER_PATH / 'trained_model_state.pth'
+torch.save(best_model_state, best_model_path)
+print("Done", flush=True)
 
 hist_path = os.path.join(MODEL_FOLDER_PATH, f'training_history.json')
 with open(hist_path, "w") as f:
@@ -345,26 +351,95 @@ print("Saved history to:", hist_path)
 
 
 
+
+
+
+
 ################################## PLOTS ##################################
 model.load_state_dict(best_model_state)
 model.eval()
+
+from mlp_losses import MSE_data_loss
+from sklearn.metrics import r2_score
+
+# INFER ON TEST SET
+with torch.inference_mode():
+    
+    test_loss = 0.0
+    test_per_target_loss = 0.0
+    test_y_true = []
+    test_y_pred = []
+    
+    for x, y_true, _, _ in test_loader:
+        x.to(DEVICE)
+        y_true.to(DEVICE)
+        
+        y_pred = model(x)
+        total_loss_batch, per_target_loss = MSE_data_loss(y_pred=y_pred,
+                                                          y_true=y_true,
+                                                          weights=torch.tensor([hp['lambda_cl'], 
+                                                                                hp['lambda_cd'], 
+                                                                                hp['lambda_cm']], 
+                                                                                dtype=torch.float32, 
+                                                                                device=DEVICE))
+        
+        test_y_true.append(y_true.detach().cpu())
+        test_y_pred.append(y_pred.detach().cpu())
+        
+        test_loss += total_loss_batch.item()
+        test_per_target_loss += per_target_loss.detach().cpu().numpy()
+    
+    # Average losses over the batch
+    test_loss /= len(test_loader)
+    test_per_target_loss /= len(test_loader)
+    
+    test_y_true = torch.cat(test_y_true, dim=0).numpy()
+    test_y_pred = torch.cat(test_y_pred, dim=0).numpy()
+    
+    test_r2_CL  = r2_score(test_y_true[:, 0], test_y_pred[:, 0])
+    test_r2_CD  = r2_score(test_y_true[:, 1], test_y_pred[:, 1])
+    test_r2_CM0 = r2_score(test_y_true[:, 2], test_y_pred[:, 2])
+    
+    best_metrics["test_loss"] = float(test_loss)
+    best_metrics["test_loss_CL"] = float(test_per_target_loss[0])
+    best_metrics["test_loss_CD"] = float(test_per_target_loss[1])
+    best_metrics["test_loss_CM"] = float(test_per_target_loss[2])
+    best_metrics["test_r2_CL"] = float(test_r2_CL)
+    best_metrics["test_r2_CD"] = float(test_r2_CD)
+    best_metrics["test_r2_CM"] = float(test_r2_CM0)
+    
+    best_metrics_path = MODEL_FOLDER_PATH / 'trained_state_results.json'
+    with open(best_metrics_path, "w") as f:
+        json.dump(best_metrics, f, indent=4)
+
+
+
+
 with torch.no_grad():
         
     # LOSSES
     plot_losses(
-        train_losses=[history["train_loss"]["CL"], history["train_loss"]["CD"], history["train_loss"]["CM0"]],
-        val_losses=[history["val_loss"]["CL"], history["val_loss"]["CD"], history["val_loss"]["CM0"]],
+        train_losses=[history["train_loss"]["CL"], 
+                      history["train_loss"]["CD"], 
+                      history["train_loss"]["CM0"]],
+        val_losses=[history["val_loss"]["CL"], 
+                    history["val_loss"]["CD"], 
+                    history["val_loss"]["CM0"]],
         target_names=["CL", "CD", "CM0"],
         save_path=os.path.join(PLOT_PATH, "loss_history.png")
     )
     # R2
     plot_r2_scores(
-        train_r2_scores=[history["train_r2"]["CL"], history["train_r2"]["CD"], history["train_r2"]["CM0"]],
-        val_r2_scores=[history["val_r2"]["CL"], history["val_r2"]["CD"], history["val_r2"]["CM0"]],
+        train_r2_scores=[history["train_r2"]["CL"], 
+                         history["train_r2"]["CD"], 
+                         history["train_r2"]["CM0"]],
+        val_r2_scores=[history["val_r2"]["CL"], 
+                       history["val_r2"]["CD"], 
+                       history["val_r2"]["CM0"]],
         target_names=["CL", "CD", "CM0"],
         save_path=os.path.join(PLOT_PATH, "R2_history.png")
     )
-
+    
     # PREDICTIONS VS TRUTH
     plot_pred_vs_truth_mlp(
         model=model,
@@ -373,7 +448,16 @@ with torch.no_grad():
         y_mean=y_mean, y_std=y_std,
         save_path=os.path.join(PLOT_PATH, f"train_pred_vs_truth.png")
     )
-
+    
+    # PREDICTIONS VS TRUTH
+    plot_pred_vs_truth_mlp(
+        model=model,
+        data_loader=val_loader,
+        target_names=["CL", "CD", "CM0"],
+        y_mean=y_mean, y_std=y_std,
+        save_path=os.path.join(PLOT_PATH, f"val_pred_vs_truth.png")
+    )
+    
     plot_pred_vs_truth_mlp(
         model=model,
         data_loader=test_loader,
@@ -393,129 +477,98 @@ with torch.no_grad():
         "cos_AoA_squared": features.index("cos_AoA_squared")
     }
 
-
     AoA_grid_deg = np.arange(7.0, 23.0, 1.0)
-
-    # Get CL_max for density plots
-    (aoa_true_all,
-    cl_true_all,
-    aoa_pred_all,
-    cl_pred_all) = get_CLmax_mlp(
-        model=model,
-        df=train_df,
-        features=features,
-        aoa_feature_indices=aoa_feature_indices,
-        feature_scaler=feature_scaler,
-        target_scaler=target_scaler,
-        device=DEVICE,
-        aoa_grid_deg=AoA_grid_deg
-    )
-
-    plot_clmax_density_heatmap(
-        aoa_true=aoa_true_all,
-        cl_true=cl_true_all,
-        aoa_pred=aoa_pred_all,
-        cl_pred=cl_pred_all,
-        save_path=os.path.join(PLOT_PATH, "clmax_aoa_kde_train.png"),
-        xlim=(5., 24.),
-        levels=15
-    )
-
-
-
-    (aoa_true_all,
-    cl_true_all,
-    aoa_pred_all,
-    cl_pred_all) = get_CLmax_mlp(
-        model=model,
-        df=test_df,
-        features=features,
-        aoa_feature_indices=aoa_feature_indices,
-        feature_scaler=feature_scaler,
-        target_scaler=target_scaler,
-        device=DEVICE,
-        aoa_grid_deg=AoA_grid_deg
-    )
-
-    plot_clmax_density_heatmap(
-        aoa_true=aoa_true_all,
-        cl_true=cl_true_all,
-        aoa_pred=aoa_pred_all,
-        cl_pred=cl_pred_all,
-        save_path=os.path.join(PLOT_PATH, "clmax_aoa_kde_test.png"),
-        xlim=(5., 24.),
-        levels=15
-    )
-
-
+    
+    for set_name in ("train", "val", "test"):
+        if set_name == "train":
+            set_df = train_df
+        elif set_name == "val":
+            set_df = val_df
+        elif set_name == "test":
+            set_df = test_df
+        else:
+            raise ValueError(f"Unknown set name: {set_name}")
+        
+        # Get CL_max for density plots
+        (aoa_true_all,
+         cl_true_all,
+         aoa_pred_all,
+         cl_pred_all) = get_CLmax_mlp(
+            model=model,
+            df=set_df,
+            features=features,
+            aoa_feature_indices=aoa_feature_indices,
+            feature_scaler=feature_scaler,
+            target_scaler=target_scaler,
+            device=DEVICE,
+            aoa_grid_deg=AoA_grid_deg
+        )
+         
+        plot_clmax_density_heatmap(
+            aoa_true=aoa_true_all,
+            cl_true=cl_true_all,
+            aoa_pred=aoa_pred_all,
+            cl_pred=cl_pred_all,
+            save_path=os.path.join(PLOT_PATH, f"clmax_aoa_kde_{set_name}.png"),
+            xlim=(5., 24.),
+            levels=15
+        )
+    
+    
     ################################## CDMIN DENSITY HEATMAP ##################################
     AoA_grid_deg = np.arange(-4.0, 4.0, 1.0)
+    
+    for set_name in ("train", "val", "test"):
+        if set_name == "train":
+            set_df = train_df
+        elif set_name == "val":
+            set_df = val_df
+        elif set_name == "test":
+            set_df = test_df
+        else:
+            raise ValueError(f"Unknown set name: {set_name}")
+        
+        # Get CD_min density plots
+        (aoa_true_all,
+        cd_true_all,
+        aoa_pred_all,
+        cd_pred_all) = get_CDmin_mlp(
+            model=model,
+            df=set_df,
+            features=features,
+            aoa_feature_indices=aoa_feature_indices,
+            feature_scaler=feature_scaler,
+            target_scaler=target_scaler,
+            device=DEVICE,
+            aoa_grid_deg=AoA_grid_deg
+        )
 
-    # Get CL_max for density plots
-    (aoa_true_all,
-    cd_true_all,
-    aoa_pred_all,
-    cd_pred_all) = get_CDmin_mlp(
-        model=model,
-        df=train_df,
-        features=features,
-        aoa_feature_indices=aoa_feature_indices,
-        feature_scaler=feature_scaler,
-        target_scaler=target_scaler,
-        device=DEVICE,
-        aoa_grid_deg=AoA_grid_deg
+        plot_cdmin_density_heatmap(
+            aoa_true=aoa_true_all,
+            cd_true=cd_true_all,
+            aoa_pred=aoa_pred_all,
+            cd_pred=cd_pred_all,
+            save_path=os.path.join(PLOT_PATH, f"CDmin_aoa_kde_{set_name}.png"),
+            xlim=(-6., 6.),
+            levels=15
+        )
+    
+    
+    
+    
+    # Plot polars for selected wings from the test set
+    polar_df = test_df[test_df["Wing_ID"].isin([8, 942, 1160, 5161])]
+    polar_df.to_csv(os.path.join(POLAR_PATH, "test_polars.csv"), index=False)
+    
+    plot_mlp_polars(
+        model,
+        polar_df,
+        features,
+        feature_scaler,
+        target_scaler,
+        DEVICE,
+        aoa_feature_indices,
+        np.arange(-6., 26., 1.),
+        POLAR_PATH
     )
-
-    plot_cdmin_density_heatmap(
-        aoa_true=aoa_true_all,
-        cd_true=cd_true_all,
-        aoa_pred=aoa_pred_all,
-        cd_pred=cd_pred_all,
-        save_path=os.path.join(PLOT_PATH, "CDmin_aoa_kde_train.png"),
-        xlim=(-6., 6.),
-        levels=15
-    )
-
-
-    (aoa_true_all,
-    cd_true_all,
-    aoa_pred_all,
-    cd_pred_all) = get_CDmin_mlp(
-        model=model,
-        df=test_df,
-        features=features,
-        aoa_feature_indices=aoa_feature_indices,
-        feature_scaler=feature_scaler,
-        target_scaler=target_scaler,
-        device=DEVICE,
-        aoa_grid_deg=AoA_grid_deg
-    )
-
-    plot_cdmin_density_heatmap(
-        aoa_true=aoa_true_all,
-        cd_true=cd_true_all,
-        aoa_pred=aoa_pred_all,
-        cd_pred=cd_pred_all,
-        save_path=os.path.join(PLOT_PATH, "CDmin_aoa_kde_test.png"),
-        xlim=(-6., 6.),
-        levels=15
-    )
-
-
-
-    # polar_df = test_df[test_df["Wing_ID"].isin([8, 942, 1160, 5161])]
-    # polar_df.to_csv(os.path.join(POLAR_PATH, "test_polars.csv"), index=False)
-
-
-    # plot_mlp_polars(
-    #     model,
-    #     polar_df,
-    #     features,
-    #     feature_scaler,
-    #     target_scaler,
-    #     DEVICE,
-    #     aoa_feature_indices,
-    #     np.arange(-6., 26., 1.),
-    #     POLAR_PATH
-    # )
 
