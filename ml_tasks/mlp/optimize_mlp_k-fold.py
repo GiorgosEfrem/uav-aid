@@ -66,7 +66,7 @@ print("Done", flush=True)
 print("\nDefining features and targets...", flush=True)
 features = [
     'b_1', 'b_2', 
-    'c_1', 'c_2', 'c_3', 
+    'c_1', 'tr_1', 'tr_2', 
     'sweep_1', 'sweep_2', 
     'twist_1', 'twist_2', 
     'dihedral_1', 'dihedral_2',
@@ -74,8 +74,10 @@ features = [
     'lv_21', 'lv_22', 'lv_23', 'lv_24', 'lv_25', 'lv_26', 'lv_27', 'lv_28',
     'lv_31', 'lv_32', 'lv_33', 'lv_34', 'lv_35', 'lv_36', 'lv_37', 'lv_38', 
     'MAC', 'AR', 'RefSurface', 
-    'AoA', 'AoA_squared', 'sin_AoA', 'cos_AoA', 'sin_AoA_squared', 'cos_AoA_squared',
-    'Velocity', 'Re', 'ln_Re', 'Ma', 'q'
+    'AoA', 'cos_AoA', 'sin_2AoA', 'sin_AoA_squared', 
+    'ln_Re', 
+    'Ma', 
+    'Velocity'
 ]
 
 targets = ['CL', 'CD', 'Cm_0']

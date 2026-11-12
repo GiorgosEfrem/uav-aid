@@ -80,11 +80,9 @@ features = [
     'lv_31', 'lv_32', 'lv_33', 'lv_34', 'lv_35', 'lv_36', 'lv_37', 'lv_38', 
     'MAC', 'AR', 'RefSurface', 
     'AoA', 'cos_AoA', 'sin_2AoA', 'sin_AoA_squared', 
-    'Re', 
-    #'lnRe', 
-    'Ma',
-    'Velocity', 
-    # 'q'
+    'ln_Re', 
+    'Ma', 
+    'Velocity'
 ]
 
 targets = ['CL', 'CD', 'Cm_0']

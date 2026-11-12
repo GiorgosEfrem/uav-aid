@@ -71,8 +71,7 @@ print("Done", flush=True)
 print("\n2. Spiting sets into features and targets...", flush=True)
 features = [
     'b_1', 'b_2', 
-    'c_1', 'c_2', 'c_3', 
-    # 'c_1', 'tr_1', 'tr_2', 
+    'c_1', 'tr_1', 'tr_2', 
     'sweep_1', 'sweep_2', 
     'twist_1', 'twist_2', 
     'dihedral_1', 'dihedral_2',
@@ -81,9 +80,9 @@ features = [
     'lv_31', 'lv_32', 'lv_33', 'lv_34', 'lv_35', 'lv_36', 'lv_37', 'lv_38', 
     'MAC', 'AR', 'RefSurface', 
     'AoA', 'cos_AoA', 'sin_2AoA', 'sin_AoA_squared', 
-    'Re', #'lnRe', 
-    'Ma',
-    'Velocity', # 'q'
+    'ln_Re', 
+    'Ma', 
+    'Velocity'
 ]
 
 targets = ['CL', 'CD', 'Cm_0']
