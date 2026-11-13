@@ -46,13 +46,22 @@ def read_mapped_fields(path, wing_id):
 
 
 if __name__ == "__main__":
-    DATASET_DIR = Path("Z://public_100_wings")
+    DATASET_DIR = Path("Z:/public_100_wings")
 
     NUM_OF_WINGS_TO_COMPILE = 100
+    
+    PUBLIC_IDs_FILE = f"data/public_{NUM_OF_WINGS_TO_COMPILE}_ids.csv"
+    public_ids = pd.read_csv(PUBLIC_IDs_FILE)
 
     OUTPUT_PARQUET = DATASET_DIR / f"compiled_{NUM_OF_WINGS_TO_COMPILE}_mapped_patch_field_data.parquet"
     
     id_path_pairs = get_id_path_pairs_from(DATASET_DIR)
+
+    # Filter the id_path_pairs to include only wings listed in the public IDs file.
+    id_path_pairs = [(wing_id, wing_path) for wing_id, wing_path in id_path_pairs if wing_id in public_ids["Wing_ID"].tolist()]
+    print(f"Found {len(id_path_pairs)} wings in the public IDs list.")
+    
+
     mapped_files = [
         (wing_id, Path(wing_path) / f"custom_graph_{wing_id}_maps.npz")
         for wing_id, wing_path in id_path_pairs

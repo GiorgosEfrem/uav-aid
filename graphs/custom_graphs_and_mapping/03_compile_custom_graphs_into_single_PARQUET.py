@@ -18,7 +18,7 @@ def sql_path(path):
 
 
 if __name__ == "__main__":
-    DATASET_DIR = Path("Z://public_100_wings")
+    DATASET_DIR = Path("Z:/public_100_wings")
     
     NUM_OF_WINGS_TO_COMPILE = 100
     PUBLIC_IDs_FILE = f"data/public_{NUM_OF_WINGS_TO_COMPILE}_ids.csv"
@@ -32,20 +32,21 @@ if __name__ == "__main__":
     id_path_pairs = [(wing_id, wing_path) for wing_id, wing_path in id_path_pairs if wing_id in public_ids["Wing_ID"].tolist()]
     print(f"Found {len(id_path_pairs)} wings in the public IDs list.")
     
-    number_of_input_files = 0
+    input_files = []
+
     for wing_id, wing_path in id_path_pairs:
         graph_csv = Path(wing_path) / f"custom_graph_{wing_id}.csv"
 
-        if graph_csv.exists():
-            number_of_input_files += 1
+        if graph_csv.is_file():
+            input_files.append(graph_csv)
             print(f"Found graph CSV for wing {wing_id}.")
         else:
             print(f"Warning: Expected CSV at {graph_csv} was not found.")
 
-    if number_of_input_files == 0:
+    if not input_files:
         raise FileNotFoundError("No wing graph CSV files were found.")
 
-    input_glob = DATASET_DIR / "wing_*" / "custom_graph_*.csv"
+    input_paths_sql = ", ".join(f"'{sql_path(path)}'" for path in input_files)
     
     # COPY streams the CSV data through DuckDB directly into a compressed
     # Parquet file, avoiding a full combined DataFrame in Python memory.
@@ -63,7 +64,7 @@ if __name__ == "__main__":
                 area,
                 Connected_Node_IDs
             FROM read_csv(
-                '{sql_path(input_glob)}',
+                [{input_paths_sql}],
                 header = true,
                 columns = {{
                     'Wing_ID': 'BIGINT',
@@ -93,4 +94,4 @@ if __name__ == "__main__":
     with duckdb.connect() as connection:
         connection.execute(query)
 
-    print(f"Exported {number_of_input_files} wing custom graph files to {OUTPUT_PARQUET}")
+    print(f"Exported {len(input_files)} wing custom graph files to {OUTPUT_PARQUET}")
