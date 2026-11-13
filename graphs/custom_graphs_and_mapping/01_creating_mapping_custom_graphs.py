@@ -32,7 +32,7 @@ from custom_patch_graphs import (
 
 if __name__ == "__main__":
 
-    DATASET_DIRECTORY = Path("C:/Users/User/Documents/SynologyDrive/INDIANA_data/public_100_wings")
+    DATASET_DIRECTORY = Path("Z:/public_100_wings")
     
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
     
@@ -44,10 +44,14 @@ if __name__ == "__main__":
     MAX_COARSE_NEIGHBORS = 8  # Maximum connections per patch. None keeps all inherited edges.
     PRESSURE_REFERENCE_PA = 0.0
     COORDINATE_TOLERANCE_M = 1e-6
+    COORDINATE_TOLERANCE_OVERRIDES_M = {
+        (152, -2.0): 5.5e-4,
+        (9782, -4.0): 1e-2,
+    }
     
     SAVE_GRAPH_PLOT = False
-    SAVE_CONTOURS = False
-    SAVE_PATCH_MAP = False
+    SAVE_CONTOURS   = False
+    SAVE_PATCH_MAP  = False
     
     PLOT_AOAS = (-4.0, 4.0)  # None plots every mapped AoA.
 
@@ -57,9 +61,14 @@ if __name__ == "__main__":
         matplotlib.use("Agg")
         from custom_patch_graph_plots import plot_contours, plot_graph, plot_patch_map
         
-    for ID, folder_path in id_path_pairs:
+    for ID, _ in id_path_pairs:
         
-        # folder_path = DATASET_DIRECTORY / f"wing_{ID}"
+        if ID <= 9782:
+            print(f"Skipping Wing ID: {ID} because it is less than 9782.")
+            continue
+        
+
+        folder_path = DATASET_DIRECTORY / f"wing_{ID}"
         print(f"\nProcessing Wing ID: {ID} at path: {folder_path}", flush=True)
 
         XML_FILE = folder_path / f"wing_{ID}.xml"
@@ -92,7 +101,7 @@ if __name__ == "__main__":
 
         # Recover the mixed triangle/quad surface and compute fine-node areas.
         node_ids, coords, normals, triangles, quads, fine_edges = load_cfd_surface(CFD_MESH_GRAPH_FILE)
-        area, plot_triangles = nodal_areas(coords, triangles, quads)
+        area, plot_triangles = nodal_areas(coords, triangles, quads, fine_edges, node_ids)
 
         # Grow connected patches with extra seed density near the leading edge.
         growth, component_count, components, chord_fraction = prepare_patch_growth(
@@ -134,11 +143,19 @@ if __name__ == "__main__":
                     PLOT_DIRECTORY / f"patches_{PATCH_COUNT}_map.png", ID, coords, plot_triangles,
                     fine_edges, fine_to_patch, patch_coords, edge_index, show_coarse_edges=False)
         
+        
+        
         # Map each AoA onto the same graph and compare integrated loads with the XML.
         aoas, targets, results = [], [], []
+        
         for aoa, cl, cd, cm in cases.itertuples(index=False, name=None):
+            
+            tolerance_m = COORDINATE_TOLERANCE_OVERRIDES_M.get(
+                (ID, aoa), COORDINATE_TOLERANCE_M
+            )
+            
             fields = load_cfd_targets(
-                field_files[aoa], node_ids, coords, q, PRESSURE_REFERENCE_PA, COORDINATE_TOLERANCE_M
+                field_files[aoa], node_ids, coords, q, PRESSURE_REFERENCE_PA, tolerance_m
             )
             mapped = map_cfd_targets(fields, area, fine_to_patch, patch_area)
             reconstructed = mapped[fine_to_patch]

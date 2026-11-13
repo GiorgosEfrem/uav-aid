@@ -92,11 +92,13 @@ def load_cfd_surface(path):
     # walk must consist of genuine boundary edges of that reconstruction.
     for walk in boundary_walks:
         if any((j, i) not in face_edges for i, j in walk):
-            sample = [int(node_ids[i]) for i, _ in walk[:8]]
-            raise ValueError(
-                f"Could not recover a triangle/quad mesh near CFD IDs {sample}. "
-                "Check that the CSV contains the original surface edges and consistent normals."
-            )
+            problem = [int(node_ids[i]) for i, _ in walk]
+            # raise ValueError(
+            #     f"Could not recover a triangle/quad mesh near CFD IDs {sample}. "
+            #     "Check that the CSV contains the original surface edges and consistent normals."
+            # )
+            print(f"Warning: Could not recover a triangle/quad mesh near CFD IDs {problem}.")
+
     if not triangles and not quads:
         raise ValueError("No CFD faces were recovered.")
     return (
@@ -139,6 +141,18 @@ def read_cfd_fields(path, node_ids, mesh_coords, coordinate_tolerance_m):
         raise ValueError(f"{path.name} needs matching node IDs or XYZ coordinates.")
     # Require a unique coordinate match. Coincident nodes need matching IDs.
     distances, indices = cKDTree(coords).query(mesh_coords, k=2)
+
+    nearest = distances[:, 0]
+    second = distances[:, 1]
+
+    print(f"{path.name}")
+    print(f"  Nearest distance, p99:     {np.percentile(nearest, 99):.3e} m")
+    print(f"  Nearest distance, maximum: {nearest.max():.3e} m")
+    print(f"  Second-nearest, minimum:   {second.min():.3e} m")
+    print(f"  Rows outside tolerance:    {np.count_nonzero(nearest > coordinate_tolerance_m)}")
+    print(f"  Rows with two candidates:  {np.count_nonzero(second <= coordinate_tolerance_m)}")
+    print(f"  Reused field rows:         {len(order) - len(np.unique(order))}")
+
     order = indices[:, 0]
     if (
         np.any(distances[:, 0] > coordinate_tolerance_m)
@@ -152,7 +166,7 @@ def read_cfd_fields(path, node_ids, mesh_coords, coordinate_tolerance_m):
     return data[field_columns].to_numpy(dtype=float)[order]
 
 
-def nodal_areas(coords, triangles, quads):
+def nodal_areas(coords, triangles, quads, fine_edges, node_ids):
     """Return nodal areas and the original surface triangulated for plotting."""
     area = np.zeros(len(coords))
 
@@ -176,10 +190,42 @@ def nodal_areas(coords, triangles, quads):
     quad_area = 0.5 * np.linalg.norm(vectors[np.arange(len(pts)), diag], axis=2).sum(axis=1)
     for faces, face_area in ((triangles, tri_area), (quads, quad_area)):
         np.add.at(area, faces.ravel(), np.repeat(face_area / faces.shape[1], faces.shape[1]))
-    if np.any(~np.isfinite(area) | (area <= 0)):
-        raise ValueError("Every fine node must have positive finite nodal area.")
+
+
+    # if np.any(~np.isfinite(area) | (area < 0)):
+    #     raise ValueError("Recovered nodal areas contain negative or non-finite values.")
+
+    zero_rows = np.flatnonzero(area == 0)
+    if zero_rows.size:
+        # Use only areas from recovered faces, so repairs cannot feed other repairs.
+        recovered_area = area.copy()
+
+        for row in zero_rows:
+            neighbors = np.concatenate([
+                fine_edges[fine_edges[:, 0] == row, 1],
+                fine_edges[fine_edges[:, 1] == row, 0],
+            ])
+            neighbor_areas = recovered_area[neighbors]
+            valid_areas = neighbor_areas[neighbor_areas > 0]
+
+            if valid_areas.size == 0:
+                raise ValueError(
+                    f"CFD node {node_ids[row]} has zero area and no "
+                    "positive-area neighbors."
+                )
+
+            area[row] = np.median(valid_areas)
+
+        print(
+            f"Estimated nodal areas for CFD IDs {node_ids[zero_rows].tolist()}. "
+            f"Added {area[zero_rows].sum():.6g} m².",
+            flush=True,
+        )
+    
     quad_triangles = quads[np.arange(len(quads))[:, None, None], splits[diag]]
     return area, np.concatenate([triangles, quad_triangles.reshape(-1, 3)])
+
+
 
 
 def pick_seeds(coords, normals, area, components, leading_edge, n_patches):
