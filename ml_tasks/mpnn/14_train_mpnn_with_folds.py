@@ -4,6 +4,7 @@ import pickle as pkl
 import json
 import sys
 import gc
+import argparse
 
 import torch
 from torch_geometric.loader import DataLoader
@@ -28,22 +29,37 @@ from mpnn_utils import infer_mpnn_model
 
 
 NUM_SAMPLES = [100, 200, 400]
-SEED = 47
+
+parser = argparse.ArgumentParser(description="Train MPNN models on UAV-AID datasets with nested folds.")
+parser.add_argument("--seed",
+                    type=int,
+                    default=42,
+                    choices=[42, 37, 11],
+                    help="Random seed for reproducibility.")
+parser.add_argument("--graph_type",
+                    type=str,
+                    default="patch",
+                    choices=["custom", "cfd", "patch"],
+                    help="Type of graph data to process.")
+
+args = parser.parse_args()
+SEED = args.seed
+GRAPH_TYPE = args.graph_type
 
 DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
 print(f"\nUsing device: {DEVICE}", flush=True)
 
-EPOCHS = 120
+EPOCHS = 90
 
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
 MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
 for num_samples in NUM_SAMPLES:
     
-    TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{num_samples}_folds_{SEED}"
+    TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"{GRAPH_TYPE}_model_{num_samples}_folds_{SEED}"
     TRAINED_MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
-
-    DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{num_samples}/data_splits/folds_{SEED}/")
+    
+    DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{num_samples}/data_splits/{GRAPH_TYPE}_folds_{SEED}/")
 
     HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "mpnn_hyperparameters.json"
     with open(HYPERPARAMETERS_FILE, "r") as f:
@@ -75,7 +91,7 @@ for num_samples in NUM_SAMPLES:
         
         # Load Datasets
         train_data, train_slices = torch.load(
-            DATASETS_PATH / f"train_mpnn_{int(round(num_samples * 0.8 * 0.9))}_custom_dataset_fold_{k}.pt",
+            DATASETS_PATH / f"train_mpnn_{int(round(num_samples * 0.8 * 0.9))}_{GRAPH_TYPE}_dataset_fold_{k}.pt",
             weights_only=False,
         )
         train_dataset = InMemoryDataset()
@@ -83,7 +99,7 @@ for num_samples in NUM_SAMPLES:
         train_dataset.slices = train_slices
 
         val_data, val_slices = torch.load(
-            DATASETS_PATH / f"val_mpnn_{int(round(num_samples * 0.2 * 0.9))}_custom_dataset_fold_{k}.pt",
+            DATASETS_PATH / f"val_mpnn_{int(round(num_samples * 0.2 * 0.9))}_{GRAPH_TYPE}_dataset_fold_{k}.pt",
             weights_only=False,
         )
         val_dataset = InMemoryDataset()
@@ -266,7 +282,7 @@ for num_samples in NUM_SAMPLES:
         
         # We have different test datasets for each fold because the data had to be scaled based on a Standard scaler fitted on the training set of each fold.
         test_data, test_slices = torch.load(
-            DATASETS_PATH / f"test_mpnn_{int(round(num_samples * 0.1))}_custom_dataset_fold_{k}.pt",
+            DATASETS_PATH / f"test_mpnn_{int(round(num_samples * 0.1))}_{GRAPH_TYPE}_dataset_fold_{k}.pt",
             weights_only=False,
         )
         test_dataset = InMemoryDataset()

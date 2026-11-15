@@ -10,13 +10,29 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import shutil
+import argparse
 
 from common_utils import set_seed
 
 BASE_PATH = Path("/mnt/uavirc_a/groups/uavirc/Efrem")
 DATASET_SIZES = [100, 200, 400]
 N_FOLDS = 5
-SEED = 47
+
+parser = argparse.ArgumentParser(description="Create nested train/validation folds for UAV-AID datasets.")
+
+parser.add_argument("--seed",
+                    type=int,
+                    default=42,
+                    choices=[42, 37, 11],
+                    help="Random seed for reproducibility.")
+parser.add_argument("--graph_type",
+                    type=str,
+                    default="patch",
+                    choices=["custom", "cfd", "patch"],
+                    help="Type of graph data to process.")
+
+SEED = parser.parse_args().seed
+GRAPH_TYPE = parser.parse_args().graph_type
 
 rng = np.random.default_rng(SEED)
 previous_ids = np.array([], dtype=int)
@@ -28,7 +44,7 @@ for n in DATASET_SIZES:
     
     set_seed(SEED)
     DATA_PATH = BASE_PATH / f"uav_aid_{n}"
-    OUTPUT_PATH = DATA_PATH / "data_splits" / f"folds_{SEED}"
+    OUTPUT_PATH = DATA_PATH / "data_splits" / f"{GRAPH_TYPE}_folds_{SEED}"
     OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
     
     # Get the complete wing population from the unsplit engineered Aero data.
@@ -66,7 +82,7 @@ for n in DATASET_SIZES:
     # Export Parquets using only the feature-engineered datasets.
     for prefix, df in [
         ("aero", aero_df),
-        ("custom_graph_fields", pd.read_parquet(DATA_PATH / f"custom_graph_fields_data_engineered_{n}.parquet")),
+        (f"{GRAPH_TYPE}_graph_fields", pd.read_parquet(DATA_PATH / f"{GRAPH_TYPE}_graph_fields_data_engineered_{n}.parquet")),
     ]:
         df.loc[df["Wing_ID"].isin(test_ids)].to_parquet(
             OUTPUT_PATH / f"{prefix}_test_data_{len(test_ids)}.parquet", index=False

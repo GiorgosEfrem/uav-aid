@@ -1,6 +1,8 @@
 import pandas as pd
 import numpy as np
 import gc
+import argparse
+
 
 from pathlib import Path
 from common_utils import set_seed
@@ -18,13 +20,31 @@ def downcast_dtypes(df):
 
 if __name__ == "__main__":
     
-    N_SAMPLES = 100    # 100, 200, 400, 500
+    parser = argparse.ArgumentParser(description="Feature engineering for UAV-AID dataset.")
+    parser.add_argument("--n_samples", 
+                        type=int, 
+                        default=100, 
+                        choices=[100, 200, 400, 500], 
+                        help="Number of samples to process.")
+    parser.add_argument("--graph_type", 
+                        type=str, 
+                        default="patch", 
+                        choices=["custom", "cfd", "patch"], 
+                        help="Type of graph data to process.")
+    parser.add_argument("--seed",
+                        type=int, 
+                        default=42, 
+                        help="Random seed for reproducibility.")
+    
+    args = parser.parse_args()
+    N_SAMPLES = args.n_samples
+    GRAPH_TYPE = args.graph_type
+    SEED = args.seed
+    set_seed(SEED)
+    
     
     COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
     AERO_DATASET_PATH = Path("/home/e/egiorgosm/uav-aid/data/")
-    
-    SEED = 42
-    set_seed(SEED)
     
     
     #### Load wing geometry database with high level aero characteristics ####
@@ -32,7 +52,7 @@ if __name__ == "__main__":
     uav_aid_public_ids = pd.read_csv(AERO_DATASET_PATH / f"public_{N_SAMPLES}_ids.csv")
     uav_aid_1000 = pd.read_csv(AERO_DATASET_PATH / "uav_aid_1000_wing_polars.csv")
     
-    # Filter the 100 available IDs from the full dataset
+    # Filter the N_SAMPLES available IDs from the full dataset
     aero_public_df = uav_aid_1000[uav_aid_1000['Wing_ID'].isin(uav_aid_public_ids['Wing_ID'])]
     aero_public_df = downcast_dtypes(aero_public_df)
     gc.collect()
@@ -46,7 +66,7 @@ if __name__ == "__main__":
     
     #### Load the graph data ####
     print('\n2. Loading graph info from Parquet file...', flush=True)
-    graph_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_custom_graphs.parquet')
+    graph_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_{GRAPH_TYPE}_graphs.parquet')
     graph_data_df = downcast_dtypes(graph_data_df)
     gc.collect()
     
@@ -59,7 +79,14 @@ if __name__ == "__main__":
 
     #### Load the field data ####
     print('\n3. Loading field-data from Parquet files...', flush=True)
-    field_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_mapped_field_data.parquet')
+    if GRAPH_TYPE == "custom":
+        field_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_mapped_field_data.parquet')
+    elif GRAPH_TYPE =="cfd":
+        field_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_cfd_field_data.parquet')
+    elif GRAPH_TYPE == "patch":
+        field_data_df = pd.read_parquet(COMPILED_DATA_PATH / f'compiled_{N_SAMPLES}_mapped_patch_field_data.parquet')
+    else:
+        raise ValueError(f"Invalid GRAPH_TYPE: {GRAPH_TYPE}. Must be 'custom', 'cfd', or 'patch'.")
     field_data_df.columns = ['Wing_ID', 'AoA', 'Node_ID', 'p', 'twx', 'twy', 'twz']
     field_data_df = downcast_dtypes(field_data_df)
     gc.collect()
@@ -99,7 +126,7 @@ if __name__ == "__main__":
     del valid_pairs_df
     gc.collect()
     
-    # Check if the unique Wing_IDs in the filtered  DataFrames match the length of the 100 ID set
+    # Check if the unique Wing_IDs in the filtered  DataFrames match the length of the N_SAMPLES ID set
     assert len(field_data_df['Wing_ID'].unique()) == N_SAMPLES, f"Field-Data DataFrame does not contain the expected number of unique Wing_IDs! ({len(field_data_df['Wing_ID'].unique())})"
     assert len(aero_public_df['Wing_ID'].unique()) == N_SAMPLES, f"Aero DataFrame does not contain the expected number of unique Wing_IDs!` ({len(aero_public_df['Wing_ID'].unique())})"
     print("Done", flush=True)
@@ -253,6 +280,6 @@ if __name__ == "__main__":
     
     print("\n9. Saving engineered features to Parquet...", flush=True)
     aero_public_df.to_parquet(COMPILED_DATA_PATH / f"aero_data_engineered_{N_SAMPLES}.parquet", index=False)
-    graph_fields_merged.to_parquet(COMPILED_DATA_PATH / f"custom_graph_fields_data_engineered_{N_SAMPLES}.parquet", index=False)
+    graph_fields_merged.to_parquet(COMPILED_DATA_PATH / f"{GRAPH_TYPE}_graph_fields_data_engineered_{N_SAMPLES}.parquet", index=False)
     print("\nFiles saved successfully!", flush=True)
     

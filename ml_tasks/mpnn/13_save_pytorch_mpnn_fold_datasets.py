@@ -4,6 +4,7 @@ import pickle as pkl
 import sys
 import torch
 import gc
+import argparse
 
 from sklearn.preprocessing import StandardScaler
 from pathlib import Path
@@ -17,7 +18,22 @@ from ml_tasks.common_utils import set_seed
 
 
 NUM_SAMPLES = [100, 200, 400]
-SEED = 47
+
+parser = argparse.ArgumentParser(description="Save PyTorch MPNN datasets for UAV-AID datasets.")
+parser.add_argument("--seed",
+                    type=int,
+                    default=42,
+                    choices=[42, 37, 11],
+                    help="Random seed for reproducibility.")
+parser.add_argument("--graph_type",
+                    type=str,
+                    default="patch",
+                    choices=["custom", "cfd", "patch"],
+                    help="Type of graph data to process.")
+
+SEED = parser.parse_args().seed
+GRAPH_TYPE = parser.parse_args().graph_type
+
 set_seed(SEED)
 
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files/")
@@ -39,14 +55,13 @@ print("Done", flush=True)
 
 
 
-
 for n in NUM_SAMPLES:
     
-    DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{n}/data_splits/folds_{SEED}/")
+    DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{n}/data_splits/{GRAPH_TYPE}_folds_{SEED}/")
     
     
     test_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_test_data_{int(round(n * 0.1))}.parquet")
-    test_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_test_data_{int(round(n * 0.1))}.parquet")
+    test_field_df = pd.read_parquet(DATASETS_PATH / f"{GRAPH_TYPE}_graph_fields_test_data_{int(round(n * 0.1))}.parquet")
     
     X_test_node, y_test_node = test_field_df[node_features], test_field_df[node_targets]
     X_test_global, y_test_global = test_aero_df[global_features], test_aero_df[global_targets]
@@ -58,10 +73,10 @@ for n in NUM_SAMPLES:
         ########################################### DATA LOADING ###########################################
         print(f"\n1. Loading fold {i} datasets...", flush=True)
         train_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_train_data_{int(round(n * 0.9 * 0.8))}_fold_{i}.parquet")
-        train_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_train_data_{int(round(n * 0.9 * 0.8))}_fold_{i}.parquet")
+        train_field_df = pd.read_parquet(DATASETS_PATH / f"{GRAPH_TYPE}_graph_fields_train_data_{int(round(n * 0.9 * 0.8))}_fold_{i}.parquet")
         
         val_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_val_data_{int(round(n * 0.9 * 0.2))}_fold_{i}.parquet")
-        val_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_val_data_{int(round(n * 0.9 * 0.2))}_fold_{i}.parquet")
+        val_field_df = pd.read_parquet(DATASETS_PATH / f"{GRAPH_TYPE}_graph_fields_val_data_{int(round(n * 0.9 * 0.2))}_fold_{i}.parquet")
         print("Done", flush=True)
         
         
@@ -219,19 +234,19 @@ for n in NUM_SAMPLES:
         print("\n7. Saving Torch datasets...", flush=True)
         torch.save(
             (train_dataset.data, train_dataset.slices),
-            DATASETS_PATH / f"train_mpnn_{int(round(n * 0.9 * 0.8))}_custom_dataset_fold_{i}.pt",
+            DATASETS_PATH / f"train_mpnn_{int(round(n * 0.9 * 0.8))}_{GRAPH_TYPE}_dataset_fold_{i}.pt",
             pickle_protocol=4,
         )
         
         torch.save(
             (val_dataset.data, val_dataset.slices),
-            DATASETS_PATH / f"val_mpnn_{int(round(n * 0.9 * 0.2))}_custom_dataset_fold_{i}.pt",
+            DATASETS_PATH / f"val_mpnn_{int(round(n * 0.9 * 0.2))}_{GRAPH_TYPE}_dataset_fold_{i}.pt",
             pickle_protocol=4,
         )
         
         torch.save(
             (test_dataset.data, test_dataset.slices),
-            DATASETS_PATH / f"test_mpnn_{int(round(n * 0.1))}_custom_dataset_fold_{i}.pt",
+            DATASETS_PATH / f"test_mpnn_{int(round(n * 0.1))}_{GRAPH_TYPE}_dataset_fold_{i}.pt",
             pickle_protocol=4,
         )
         print("Done", flush=True)

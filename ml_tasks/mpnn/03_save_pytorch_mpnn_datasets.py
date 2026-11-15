@@ -1,8 +1,10 @@
 import pandas as pd
 import time
-import pickle
+import pickle as pkl
 import sys
 import torch
+import gc
+import argparse
 
 from sklearn.preprocessing import StandardScaler
 from pathlib import Path
@@ -15,8 +17,26 @@ from mpnn_dataset import MPNN_DataSet
 from ml_tasks.common_utils import set_seed
 
 
-NUM_SAMPLES = 100    # 100, 200, 400, 500
-SEED = 42
+parser = argparse.ArgumentParser(description="Save PyTorch MPNN datasets for UAV-AID.")
+parser.add_argument("--n_samples", 
+                        type=int, 
+                        default=100, 
+                        choices=[100, 200, 400, 500], 
+                        help="Number of samples to process.")
+parser.add_argument("--graph_type", 
+                    type=str, 
+                    default="patch", 
+                    choices=["custom", "cfd", "patch"], 
+                    help="Type of graph data to process.")
+parser.add_argument("--seed",
+                    type=int, 
+                    default=42, 
+                    help="Random seed for reproducibility.")
+
+args = parser.parse_args()
+NUM_SAMPLES = args.n_samples
+GRAPH_TYPE = args.graph_type
+SEED = args.seed
 set_seed(SEED)
 
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
@@ -25,61 +45,41 @@ MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}"
 TRAINED_MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
-DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/")
+DATA_SPLITS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/")
 
 
 
 ########################################### DATA LOADING ###########################################
 print("\n1. Loading datasets...", flush=True)
-train_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_train_data_{int(round(NUM_SAMPLES * 0.7))}.parquet")
-train_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_train_data_{int(round(NUM_SAMPLES * 0.7))}.parquet")
+train_aero_df = pd.read_parquet(DATA_SPLITS_PATH / f"aero_train_data_{int(round(NUM_SAMPLES * 0.7))}.parquet")
+train_field_df = pd.read_parquet(DATA_SPLITS_PATH / f"{GRAPH_TYPE}_graph_fields_train_data_{int(round(NUM_SAMPLES * 0.7))}.parquet")
 
-val_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_val_data_{int(round(NUM_SAMPLES * 0.2))}.parquet")
-val_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_val_data_{int(round(NUM_SAMPLES * 0.2))}.parquet")
+val_aero_df = pd.read_parquet(DATA_SPLITS_PATH / f"aero_val_data_{int(round(NUM_SAMPLES * 0.2))}.parquet")
+val_field_df = pd.read_parquet(DATA_SPLITS_PATH / f"{GRAPH_TYPE}_graph_fields_val_data_{int(round(NUM_SAMPLES * 0.2))}.parquet")
 
-test_aero_df = pd.read_parquet(DATASETS_PATH / f"aero_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
-test_field_df = pd.read_parquet(DATASETS_PATH / f"custom_graph_fields_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
+test_aero_df = pd.read_parquet(DATA_SPLITS_PATH / f"aero_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
+test_field_df = pd.read_parquet(DATA_SPLITS_PATH / f"{GRAPH_TYPE}_graph_fields_test_data_{int(round(NUM_SAMPLES * 0.1))}.parquet")
 print("Done", flush=True)
 
 
 
 ########################################### FEATURE - TARGET SPLIT ###########################################
+# Read feature and target names
+print("\n2. Loading feature and target names...", flush=True)
+with open(MODEL_FOLDER_PATH / "node_features.pkl", "rb") as f:
+    node_features = pkl.load(f)
+with open(MODEL_FOLDER_PATH / "node_targets.pkl", "rb") as f:
+    node_targets = pkl.load(f)
+with open(MODEL_FOLDER_PATH / "edge_features.pkl", "rb") as f:
+    edge_features = pkl.load(f)
+with open(MODEL_FOLDER_PATH / "global_features.pkl", "rb") as f:
+    global_features = pkl.load(f)
+with open(MODEL_FOLDER_PATH / "global_targets.pkl", "rb") as f:
+    global_targets = pkl.load(f)
+print("Done", flush=True)
+
 #### Split into features and targets ####
 print("\n2. Spiting sets into features and targets...", flush=True)
-node_features = [
-    'x_hat', 'y_hat', 'z_hat', 
-    'nx', 'ny', 'nz', 
-    'area_hat', 
-    'Un', 'alpha_eff',
-    'Ut_x', 'Ut_y', 'Ut_z',
-    'sin_AoA', 'cos_AoA',
-    'ln_Re'
-]
-
-node_targets = ['cp', 'cf_x', 'cf_y', 'cf_z']
-
-edge_features = [
-    'rel_x', 'rel_y', 'rel_z', 
-    "edge_length",
-    'dir_x', 'dir_y', 'dir_z', 
-    'normal_dot'
-]
-
-global_features = [
-    'b_1', 'b_2', 
-    'tr_1', 'tr_2', 
-    'sweep_1', 'sweep_2', 
-    'twist_1', 'twist_2', 
-    'dihedral_1', 'dihedral_2',  
-    'MAC', 'AR', 'RefSurface', 
-    'AoA', 'cos_AoA', 'sin_2AoA', 'sin_AoA_squared', 
-    'Re', 'Ma', 
-    'Velocity', 'q'
-]
-
-global_targets = ['CL', 'CD', 'Cm_0']
-
-
 X_train_node, y_train_node = train_field_df[node_features], train_field_df[node_targets]
 X_val_node, y_val_node = val_field_df[node_features], val_field_df[node_targets]
 X_test_node, y_test_node = test_field_df[node_features], test_field_df[node_targets]
@@ -89,28 +89,6 @@ X_val_global, y_val_global = val_aero_df[global_features], val_aero_df[global_ta
 X_test_global, y_test_global = test_aero_df[global_features], test_aero_df[global_targets]
 print("Done", flush=True)
 
-
-print("\n3. Saving feature and target list names in pkl files...", flush=True)
-node_features_path = MODEL_FOLDER_PATH / 'node_features.pkl'
-with open(node_features_path, 'wb') as file:
-    pickle.dump(node_features, file)
-
-node_targets_path = MODEL_FOLDER_PATH / 'node_targets.pkl'
-with open(node_targets_path, 'wb') as file:
-    pickle.dump(node_targets, file)
-
-edge_features_path = MODEL_FOLDER_PATH / 'edge_features.pkl'
-with open(edge_features_path, 'wb') as file:
-    pickle.dump(edge_features, file)
-
-global_features_path = MODEL_FOLDER_PATH / 'global_features.pkl'
-with open(global_features_path, 'wb') as file:
-    pickle.dump(global_features, file)
-    
-global_targets_path = MODEL_FOLDER_PATH / 'global_targets.pkl'
-with open(global_targets_path, 'wb') as file:
-    pickle.dump(global_targets, file)
-print("Done", flush=True)
 
 
 
@@ -218,6 +196,11 @@ train_dataset = MPNN_DataSet(
     global_features=global_features, global_targets=global_targets,
 )
 
+del train_field_df, train_aero_df, 
+del X_train_node_tensor, y_train_node_tensor, X_train_global_tensor, y_train_global_tensor
+gc.collect()
+
+
 val_dataset = MPNN_DataSet(
     df_fields=val_field_df,
     df_aero=val_aero_df,
@@ -228,6 +211,10 @@ val_dataset = MPNN_DataSet(
     global_features=global_features, global_targets=global_targets,
 )
 
+del val_field_df, val_aero_df
+del X_val_node_tensor, y_val_node_tensor, X_val_global_tensor, y_val_global_tensor
+gc.collect()
+
 test_dataset = MPNN_DataSet(
     df_fields=test_field_df,
     df_aero=test_aero_df,
@@ -237,6 +224,10 @@ test_dataset = MPNN_DataSet(
     edge_features=edge_features,
     global_features=global_features, global_targets=global_targets,
 )
+
+del test_field_df, test_aero_df
+del X_test_node_tensor, y_test_node_tensor, X_test_global_tensor, y_test_global_tensor
+gc.collect()
 
 time_taken_to_create_datasets = time.time() - dataset_timer
 print(f"[TIMER] Time taken to create datasets: {time_taken_to_create_datasets:.2f} sec", flush=True)
@@ -289,19 +280,28 @@ print("Done", flush=True)
 print("\n10. Saving Torch datasets...", flush=True)
 torch.save(
     (train_dataset.data, train_dataset.slices),
-    DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_custom_dataset.pt",
+    DATA_SPLITS_PATH / "datasets" / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_{GRAPH_TYPE}_dataset.pt",
     pickle_protocol=4,
 )
+
+del train_dataset
+gc.collect()
 
 torch.save(
     (val_dataset.data, val_dataset.slices),
-    DATASETS_PATH / f"val_mpnn_{int(round(NUM_SAMPLES * 0.2))}_custom_dataset.pt",
+    DATA_SPLITS_PATH / "datasets" / f"val_mpnn_{int(round(NUM_SAMPLES * 0.2))}_{GRAPH_TYPE}_dataset.pt",
     pickle_protocol=4,
 )
 
+del val_dataset
+gc.collect()
+
 torch.save(
     (test_dataset.data, test_dataset.slices),
-    DATASETS_PATH / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_custom_dataset.pt",
+    DATA_SPLITS_PATH / "datasets" / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_{GRAPH_TYPE}_dataset.pt",
     pickle_protocol=4,
 )
+
+del test_dataset
+gc.collect()
 print("Done", flush=True)

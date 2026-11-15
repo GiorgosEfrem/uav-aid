@@ -1,5 +1,6 @@
 import pandas as pd
 import gc
+import argparse
 
 from pathlib import Path
 from sklearn.model_selection import train_test_split
@@ -9,15 +10,33 @@ from common_utils import set_seed
 
 if __name__ == "__main__":
     
-    N_SAMPLES = 100    # 100, 200, 400, 500
+    parser = argparse.ArgumentParser(description="Split UAV-AID field data into train, validation, and test sets.")
+    parser.add_argument("--n_samples", 
+                        type=int, 
+                        default=100, 
+                        choices=[100, 200, 400, 500], 
+                        help="Number of samples to process.")
+    parser.add_argument("--graph_type", 
+                        type=str, 
+                        default="patch", 
+                        choices=["custom", "cfd", "patch"], 
+                        help="Type of graph data to process.")
+    parser.add_argument("--seed",
+                        type=int,
+                        default=42,
+                        help="Random seed for reproducibility.")
+    
+    args = parser.parse_args()
+    N_SAMPLES = args.n_samples
+    GRAPH_TYPE = args.graph_type
+    SEED = args.seed
+    set_seed(SEED)
     
     COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
     
     SPLITS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/data_splits")
     SPLITS_PATH.mkdir(parents=True, exist_ok=True)
     
-    SEED = 42
-    set_seed(SEED)
     
     TRAIN_PERCENTAGE = 0.7
     VAL_PERCENTAGE = 0.2
@@ -31,7 +50,7 @@ if __name__ == "__main__":
     print(f'\tNumber of rows:{len(aero_public_df)}', flush=True)
     print(f"\tNumber of Unique Wing_IDs: {len(aero_public_df['Wing_ID'].unique())}", flush=True)
     
-    graph_fields_merged = pd.read_parquet(COMPILED_DATA_PATH / f"custom_graph_fields_data_engineered_{N_SAMPLES}.parquet")
+    graph_fields_merged = pd.read_parquet(COMPILED_DATA_PATH / f"{GRAPH_TYPE}_graph_fields_data_engineered_{N_SAMPLES}.parquet")
     print('\nEngineered Graph DataFrame info:', flush=True)
     print(f'\tColumns: {graph_fields_merged.columns}', flush=True)
     print(f'\tNumber of rows:{len(graph_fields_merged)}', flush=True)
@@ -90,9 +109,9 @@ if __name__ == "__main__":
     aero_val_df.to_parquet(SPLITS_PATH   / f"aero_val_data_{int(N_SAMPLES*VAL_PERCENTAGE)}.parquet", index=False)
     aero_test_df.to_parquet(SPLITS_PATH  / f"aero_test_data_{int(N_SAMPLES*TEST_PERCENTAGE)}.parquet", index=False)
     
-    graph_fields_train_df.to_parquet(SPLITS_PATH / f"custom_graph_fields_train_data_{int(N_SAMPLES*TRAIN_PERCENTAGE)}.parquet", index=False)
-    graph_fields_val_df.to_parquet(SPLITS_PATH   / f"custom_graph_fields_val_data_{int(N_SAMPLES*VAL_PERCENTAGE)}.parquet", index=False)
-    graph_fields_test_df.to_parquet(SPLITS_PATH  / f"custom_graph_fields_test_data_{int(N_SAMPLES*TEST_PERCENTAGE)}.parquet", index=False)
+    graph_fields_train_df.to_parquet(SPLITS_PATH / f"{GRAPH_TYPE}_graph_fields_train_data_{int(N_SAMPLES*TRAIN_PERCENTAGE)}.parquet", index=False)
+    graph_fields_val_df.to_parquet(SPLITS_PATH   / f"{GRAPH_TYPE}_graph_fields_val_data_{int(N_SAMPLES*VAL_PERCENTAGE)}.parquet", index=False)
+    graph_fields_test_df.to_parquet(SPLITS_PATH  / f"{GRAPH_TYPE}_graph_fields_test_data_{int(N_SAMPLES*TEST_PERCENTAGE)}.parquet", index=False)
     print("Done", flush=True)
     
     del aero_public_df, graph_fields_merged

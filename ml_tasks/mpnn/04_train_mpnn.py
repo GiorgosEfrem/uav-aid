@@ -2,6 +2,7 @@ import time
 import pickle as pkl
 import json
 import sys
+import argparse
 
 import torch
 from torch_geometric.loader import DataLoader
@@ -16,7 +17,6 @@ sys.path.insert(0, str(REPO_ROOT))
 from mpnn_model import MPNN_model
 from mpnn_training_function import train_mpnn
 from mpnn_utils import infer_mpnn_model
-from mpnn_plots import plot_node_pred_vs_truth_mpnn, plot_global_pred_vs_truth_mpnn
 
 from ml_tasks.common_utils import (set_seed,
                                    to_float,
@@ -27,15 +27,33 @@ from ml_tasks.common_plots import plot_losses, plot_r2_scores
 from ml_tasks.loss_functions import MSE_node_loss, MSE_edge_loss
 
 
+parser = argparse.ArgumentParser(description="Train MPNN model on UAV-AID datasets.")
 
-NUM_SAMPLES = 100    # 100, 200, 400, 500
-SEED = 42
+parser.add_argument("--n_samples", 
+                        type=int, 
+                        default=100, 
+                        choices=[100, 200, 400, 500], 
+                        help="Number of samples to process.")
+parser.add_argument("--graph_type", 
+                    type=str, 
+                    default="patch", 
+                    choices=["custom", "cfd", "patch"], 
+                    help="Type of graph data to process.")
+parser.add_argument("--seed",
+                    type=int, 
+                    default=42, 
+                    help="Random seed for reproducibility.")
+
+args = parser.parse_args()
+NUM_SAMPLES = args.n_samples
+GRAPH_TYPE = args.graph_type
+SEED = args.seed
 set_seed(SEED)
 
 DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
 print(f"\nUsing device: {DEVICE}", flush=True)
 
-EPOCHS = 120
+EPOCHS = 90
 
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
 MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
@@ -43,7 +61,7 @@ MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}"
 TRAINED_MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
-DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/")
+DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/datasets/")
 
 HYPERPARAMETERS_FILE = MODEL_FOLDER_PATH / "mpnn_hyperparameters.json"
 with open(HYPERPARAMETERS_FILE, "r") as f:
@@ -74,7 +92,7 @@ print("Done", flush=True)
 # Load Datasets
 print("\n2. Loading Datasets...", flush=True)
 train_data, train_slices = torch.load(
-    DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_custom_dataset.pt",
+    DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_{GRAPH_TYPE}_dataset.pt",
     weights_only=False,
 )
 train_dataset = InMemoryDataset()
@@ -82,7 +100,7 @@ train_dataset.data = train_data
 train_dataset.slices = train_slices
 
 val_data, val_slices = torch.load(
-    DATASETS_PATH / f"val_mpnn_{int(round(NUM_SAMPLES * 0.2))}_custom_dataset.pt",
+    DATASETS_PATH / f"val_mpnn_{int(round(NUM_SAMPLES * 0.2))}_{GRAPH_TYPE}_dataset.pt",
     weights_only=False,
 )
 val_dataset = InMemoryDataset()
@@ -90,7 +108,7 @@ val_dataset.data = val_data
 val_dataset.slices = val_slices
 
 test_data, test_slices = torch.load(
-    DATASETS_PATH / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_custom_dataset.pt",
+    DATASETS_PATH / f"test_mpnn_{int(round(NUM_SAMPLES * 0.1))}_{GRAPH_TYPE}_dataset.pt",
     weights_only=False,
 )
 test_dataset = InMemoryDataset()
@@ -509,62 +527,3 @@ with torch.no_grad():
         save_path=PLOT_PATH / "node_target_R2.png"
     )
     
-    
-    # # PREDICTIONS VS TRUTH
-    # plot_node_pred_vs_truth_mpnn(
-    #     model=model,
-    #     data_loader=train_loader,
-    #     target_names=node_targets,
-    #     target_scaler=node_target_scaler,   
-    #     save_path=PLOT_PATH / "train_node_pred_vs_truth.png"
-    # )
-
-    # plot_global_pred_vs_truth_mpnn(
-    #     model=model,
-    #     data_loader=train_loader,
-    #     global_target_names=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     save_path=PLOT_PATH / "train_global_pred_vs_truth.png"
-    # )
-
-
-
-    # plot_node_pred_vs_truth_mpnn(
-    #     model=model,
-    #     data_loader=val_loader,
-    #     target_names=node_targets,
-    #     target_scaler=node_target_scaler,
-    #     save_path=PLOT_PATH / "val_node_pred_vs_truth.png"
-    # )
-
-    # plot_global_pred_vs_truth_mpnn(
-    #     model=model,
-    #     data_loader=val_loader,
-    #     global_target_names=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     save_path=PLOT_PATH / "val_global_pred_vs_truth.png"
-    # )
-
-
-
-    # plot_node_pred_vs_truth_mpnn(
-    #     model=model,
-    #     data_loader=test_loader,
-    #     target_names=node_targets,
-    #     target_scaler=node_target_scaler,
-    #     save_path=PLOT_PATH / "test_node_pred_vs_truth.png"
-    # )
-
-    # plot_global_pred_vs_truth_mpnn(
-    #     model=model,
-    #     data_loader=test_loader,
-    #     global_target_names=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     save_path=PLOT_PATH / "test_global_pred_vs_truth.png"
-    # )
