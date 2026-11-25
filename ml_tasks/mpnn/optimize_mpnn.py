@@ -4,6 +4,7 @@ import pickle as pkl
 import json
 import os
 import sys
+import argparse
 
 from pathlib import Path
 
@@ -309,14 +310,31 @@ def objective(
 ################################## OPTUNA OPTIMIZATION ##################################
 if __name__ == "__main__":
     
-    NUM_SAMPLES = 200
-    SEED = 42
-    # Seed is set in the objective function for each trial
+    
+    parser = argparse.ArgumentParser(description="Optimize MPNN hyperparameters using Optuna.")
+    parser.add_argument("--n_samples", 
+                        type=int, 
+                        default=100, 
+                        help="Number of samples in the dataset.")
+    parser.add_argument("--seed", 
+                        type=int, 
+                        default=42, 
+                        help="Random seed for reproducibility.")
+    parser.add_argument("--graph_type", 
+                        type=str, 
+                        default="patch", 
+                        help="Type of graph to use.")
+    args = parser.parse_args()
+    
+    N_SAMPLES = args.n_samples
+    SEED = args.seed   # Seed is set in the objective function for each trial
+    GRAPH_TYPE = args.graph_type
     
     DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
     print(f"\nUsing device: {DEVICE}", flush=True)
     
-    EPOCHS = 100
+    
+    EPOCHS = 90
     
     MODEL_FOLDER_PATH = REPO_ROOT / "ml_tasks/mpnn/model_files"
     MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
@@ -324,7 +342,7 @@ if __name__ == "__main__":
     OPTIMIZATION_FOLDER_PATH = MODEL_FOLDER_PATH / "optimization"
     OPTIMIZATION_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
     
-    DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits")
+    DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/data_splits")
     
     
     # Read feature and target names
@@ -345,7 +363,7 @@ if __name__ == "__main__":
     # Load Datasets
     print("\n2. Loading Datasets...", flush=True)
     train_data, train_slices = torch.load(
-        DATASETS_PATH / f"train_mpnn_{int(round(NUM_SAMPLES * 0.7))}_custom_dataset.pt",
+        DATASETS_PATH / f"train_mpnn_{int(round(N_SAMPLES * 0.7))}_custom_dataset.pt",
         weights_only=False,
     )
     train_dataset = InMemoryDataset()
@@ -353,7 +371,7 @@ if __name__ == "__main__":
     train_dataset.slices = train_slices
 
     val_data, val_slices = torch.load(
-        DATASETS_PATH / f"val_mpnn_{int(round(NUM_SAMPLES * 0.2))}_custom_dataset.pt",
+        DATASETS_PATH / f"val_mpnn_{int(round(N_SAMPLES * 0.2))}_custom_dataset.pt",
         weights_only=False,
     )
     val_dataset = InMemoryDataset()
