@@ -25,7 +25,7 @@ edge_features = [
 
 global_features = [
     'b_1', 'b_2', 
-    'c_1','tr_1', 'tr_2', 
+    'c_1', 'tr_1', 'tr_2', 
     'sweep_1', 'sweep_2', 
     'twist_1', 'twist_2', 
     'dihedral_1', 'dihedral_2',  

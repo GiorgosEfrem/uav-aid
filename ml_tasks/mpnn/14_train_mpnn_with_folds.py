@@ -176,10 +176,10 @@ for num_samples in NUM_SAMPLES:
                     lambda_node=hp["lambda_node"],
                     lambda_edge=hp["lambda_edge"],
                     lambdas=torch.tensor([hp["lambda_cp"],
-                                        hp["lambda_cfx"],
-                                        hp["lambda_cfy"],
-                                        hp["lambda_cfz"]], 
-                                        dtype=torch.float32),
+                                          hp["lambda_cfx"],
+                                          hp["lambda_cfy"],
+                                          hp["lambda_cfz"]], 
+                                          dtype=torch.float32),
                     collect_metrics=True,
                     r2_acc=train_r2_acc
                 )
@@ -201,10 +201,10 @@ for num_samples in NUM_SAMPLES:
                     lambda_node=hp["lambda_node"],
                     lambda_edge=hp["lambda_edge"],
                     lambdas=torch.tensor([hp["lambda_cp"],
-                                        hp["lambda_cfx"],
-                                        hp["lambda_cfy"],
-                                        hp["lambda_cfz"]], 
-                                        dtype=torch.float32),
+                                          hp["lambda_cfx"],
+                                          hp["lambda_cfy"],
+                                          hp["lambda_cfz"]], 
+                                          dtype=torch.float32),
                     collect_metrics=True,
                     r2_acc=val_r2_acc
                 )
@@ -333,28 +333,28 @@ for num_samples in NUM_SAMPLES:
                 
                 # Compute losses
                 (node_loss_batch, 
-                node_per_target_loss_batch) = MSE_node_loss(
+                 node_per_target_loss_batch) = MSE_node_loss(
                     y_pred=node_pred, 
                     y_true=y_true,
                     weights=torch.tensor([hp["lambda_cp"],
-                                        hp["lambda_cfx"],
-                                        hp["lambda_cfy"],
-                                        hp["lambda_cfz"]],
-                                        dtype=torch.float32,
-                                        device=DEVICE),
+                                          hp["lambda_cfx"],
+                                          hp["lambda_cfy"],
+                                          hp["lambda_cfz"]],
+                                          dtype=torch.float32,
+                                          device=DEVICE),
                     batch_idx=batch_idx
                 )
                 (edge_loss_batch, 
-                edge_per_target_loss_batch) = MSE_edge_loss(
+                 edge_per_target_loss_batch) = MSE_edge_loss(
                     y_pred=node_pred, 
                     y_true=y_true,
                     edge_index=edge_idx, batch_idx=batch_idx,
                     weights=torch.tensor([hp["lambda_cp"],
-                                        hp["lambda_cfx"],
-                                        hp["lambda_cfy"],
-                                        hp["lambda_cfz"]], 
-                                        dtype=torch.float32,
-                                        device=DEVICE)
+                                          hp["lambda_cfx"],
+                                          hp["lambda_cfy"],
+                                          hp["lambda_cfz"]], 
+                                          dtype=torch.float32,
+                                          device=DEVICE)
                 )
                 total_loss_batch = (hp["lambda_node"] *  node_loss_batch) + (hp["lambda_edge"] * edge_loss_batch)
                 

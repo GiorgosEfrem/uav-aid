@@ -58,7 +58,7 @@ EPOCHS = 90
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
 MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
-TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}"
+TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}_{GRAPH_TYPE}"
 TRAINED_MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
 DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/datasets/")
@@ -362,8 +362,12 @@ for epoch in range(1, EPOCHS + 1):
     print(f"Time to execute epoch: {epoch_time_taken:.2f} sec", flush=True)
 
 print("\nTraining complete!", flush=True)
-print(f"\n[TIMER] Training took: {time.time() - train_time_start:.2f} sec", flush=True)
+total_training_time = time.time() - train_time_start
+print(f"\n[TIMER] Training took: {total_training_time:.2f} sec", flush=True)
 
+
+# Save Total Training Time in best_metrics
+best_metrics["total_training_time_sec"] = total_training_time
 
 print("\nSaving best model state!", flush=True)
 best_model_path = TRAINED_MODEL_FOLDER_PATH / 'trained_model_state.pth'

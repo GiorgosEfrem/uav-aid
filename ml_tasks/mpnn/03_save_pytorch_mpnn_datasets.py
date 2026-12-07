@@ -42,7 +42,7 @@ set_seed(SEED)
 MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
 MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
-TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}"
+TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}_{GRAPH_TYPE}"
 TRAINED_MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
 DATA_SPLITS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/")
