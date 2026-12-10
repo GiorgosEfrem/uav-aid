@@ -890,8 +890,7 @@ if __name__ == "__main__":
     REUSE_LEGACY_CSVS = True  # Use only for an interrupted run with the same inputs and settings.
     RANDOM_SEED = 42
 
-    DATASET_PATH = Path("C:/Users/User/Documents/SynologyDrive/INDIANA_data/public_100_wings")
-    # DATASET_PATH = Path("Z:/public_100_wings")
+    DATASET_PATH = Path("INSERT PATH TO public_500_wings")
     
     MAX_SEED_ANGLE_DEG = 5.0
     MAX_EDGE_ANGLE_DEG = 4.0

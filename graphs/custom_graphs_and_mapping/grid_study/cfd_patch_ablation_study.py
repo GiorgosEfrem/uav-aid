@@ -603,8 +603,7 @@ if __name__ == "__main__":
     BASE_PATCH_COUNT = 8000
     WING_IDS = [5]
 
-    DATASET_PATH = Path("C:/Users/User/Documents/SynologyDrive/INDIANA_data/public_100_wings")
-    # DATASET_PATH = Path("Z:/public_100_wings")
+    DATASET_PATH = Path("INSERT PATH TO public_500_wings")
 
     MAX_SEED_ANGLE_DEG = 10.0
     MAX_EDGE_ANGLE_DEG = 40.0
