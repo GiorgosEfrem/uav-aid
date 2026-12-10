@@ -218,10 +218,22 @@ SST model.
 
 ## Paper access and citation
 
-[UAV-AID manuscript citation]() and [DOI]() currently not available.
+### UAV-AID dataset
 
-The manuscript citation and DOI will be added here when the associated UAV-AID publication becomes available.
+The manuscript describing the UAV-AID dataset is in preparation. Its citation
+and DOI will be added here when published.
 
+### Graph neural network benchmark
+
+If you use the patch-graph construction or the message passing neural network
+benchmark developed for UAV-AID-500, please cite the following work:
+
+> Giorgos Efrem, Chris Pliakos, Leonidas Stefanou, and Pericles Panagiotou.
+> “Graph Neural Networks for Predicting Surface Flow Fields on Subsonic UAV Wings.”
+> Presented at the 16th EASN Conference, Toulouse, France, 27–30 October 2026.
+
+The proceedings manuscript is in preparation. This entry will be updated with
+the published citation and DOI.
 
 ## Acknowledgements
 
@@ -249,5 +261,5 @@ Assistant Professor
 Laboratory of Fluid Mechanics and Turbomachinery
 Mechanical Engineering Department
 Aristotle University of Thessaloniki
-email_will_be_available_soon@auth.gr
+peripan@auth.gr
 ```
