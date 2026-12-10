@@ -242,3 +242,10 @@ venv/
 .DS_Store
 Thumbs.db
 data/processed_5572_wing_polars.csv
+
+# Script submission files
+ml_tasks/run_ampere_mlp.sh
+ml_tasks/run_ampere_mpnn.sh
+ml_tasks/run_gpu_mpnn.sh
+ml_tasks/run_ondemand.sh
+ml_tasks/run_testing.sh
