@@ -103,6 +103,7 @@ uav-aid/
 ├── scripts/               # Dataset analysis, audit, plotting, and selection
 │   └── README.md          # Script inventory, inputs, outputs, and commands
 ├── figures_tables/        # Pre-generated manuscript/public-release outputs
+│   ├── chapter_32/        # Airfoil-representation outputs
 │   ├── chapter_33/        # Design-space maps and distributions
 │   ├── chapter_5/         # CFD production summary
 │   ├── chapter_611/       # Design-space/subset representativeness
@@ -115,10 +116,10 @@ uav-aid/
 │   └── chapter_74/        # Geometry/operating-condition trends
 ├── ml_tasks/              # Machine-learning benchmark workflows
 │   ├── mlp/               # MLP aerodynamic-coefficient surrogate
-│   └── gcn/               # FiLM-GCN surface-field surrogate
+│   └── mpnn/              # Message-passing neural network for surface fields
+├── graphs/                # Surface-mesh graph construction and mapped data
 ├── airfoil_bgan/          # B-GAN checkpoint and reconstruction utilities
-├── graphs/                # Wing graph representation construction
-├── fetch_fields_fluent/   # Request field data from .cas.h5 and .dat.h5 Fluent files and save in readable CSV format
+├── fetch_fields_fluent/   # Extract surface/plane fields from Fluent files
 ├── LICENSE                # MIT licence for source code
 └── LICENSE-DATA.md        # CC BY 4.0 licence for released data
 ```
@@ -128,16 +129,10 @@ For folder-level details, use the README file located inside each major reposito
 
 ## Dependencies
 
-For most workflows Python 3.9 or newer is recommended. Machine-learning workflows have additional dependencies documented in their respective subdirectories. These should be installed only when the corresponding workflow is required.
-
-* numpy
-* pandas
-* scipy
-* matplotlib
-* seaborn
-* pytorch
-* scikit-learn
-* tensorflow
+Python 3.9 or newer is recommended. Dependencies vary by workflow; see the
+[`ml_tasks` README](ml_tasks/README.md) and the README files in the relevant
+directories. The MLP benchmark uses PyTorch and scikit-learn. The MPNN workflow
+also uses PyTorch Geometric and requires preprocessed CFD surface data.
 
 
 ## Machine-learning benchmarks
@@ -145,25 +140,40 @@ For most workflows Python 3.9 or newer is recommended. Machine-learning workflow
 The repository includes reproducible benchmark workflows at both integrated-coefficient and distributed surface-field levels. The benchmark-specific README files contain the corresponding preprocessing, split, training, and evaluation details.
 
 
-### Neural Network aerodynamic surrogate
+### MLP aerodynamic-coefficient surrogate
 
-The coefficient-level benchmark uses a fully connected multilayer perceptron (MLP) to map global wing geometry and operating-condition descriptors directly to the integrated aerodynamic coefficients $C_L$, $C_D$, and $C_M$. This provides a compact baseline for geometry-to-aerodynamics regression using the public aerodynamic-polar data.
+The coefficient-level benchmark uses a fully connected multilayer perceptron
+(MLP) to map wing geometry, airfoil latent coordinates, operating conditions,
+and angle of attack to the integrated aerodynamic coefficients $C_L$, $C_D$,
+and $C_{m,0}$. Its four-hidden-layer `WingMLP` baseline is implemented under
+`ml_tasks/mlp/` and trained using the public 1,000-wing polar dataset.
 
-<img src="ml_tasks/mlp/model_files/Vanila_MLP.png" alt="Vanilla MLP">
+<img src="ml_tasks/mlp/model_files/Vanila_MLP.png" alt="MLP aerodynamic-coefficient surrogate">
 
-*Figure 4. Baseline MLP architecture for prediction of integrated aerodynamic coefficients from wing geometry and operating-condition features.*
+*Figure 4. MLP for prediction of integrated aerodynamic coefficients from wing geometry and operating-condition features.*
 
-The complete workflow is provided under `ml_tasks/mlp/`
+The complete workflow and released checkpoint are documented in
+[`ml_tasks/README.md`](ml_tasks/README.md).
 
-### Feature-wise Linear Modulated Graph Convolutional Network (FiLM-GCN)
+### Geometric deep-learning surface-field surrogate (MPNN)
 
-The field-level benchmark represents each wing surface mesh as a graph and predicts node-wise aerodynamic quantities. Local node geometry and orientation features are processed through graph-convolution/message-passing layers, while global wing and operating-condition features condition a hypernetwork that generates the FiLM shift-and-scale parameters applied to the graph representation. The model outputs distributed pressure and wall-shear-stress quantities on the wing surface.
+The geometric deep-learning benchmark is a message-passing neural network
+(MPNN), implemented under `ml_tasks/mpnn/`. It represents a wing surface mesh
+as a graph, encodes node and edge geometry, and combines the resulting node
+embeddings with global wing and operating-condition features. The model
+predicts node-wise pressure coefficient ($C_p$) and skin-friction components
+($C_{f,x}$, $C_{f,y}$, $C_{f,z}$); surface integration utilities recover
+global aerodynamic coefficients from these predicted fields.
 
-<img src="ml_tasks/gcn/model_files/FiLM_GCN.png" alt="FiLM-GCN surface-field surrogate">
+<img src="ml_tasks/mpnn/model_files/MPNN_model.png" alt="MPNN surface-field surrogate">
 
-*Figure 5. FiLM-modulated graph convolutional architecture for prediction of distributed wing-surface pressure and shear-stress fields.*
+*Figure 5. Message-passing neural network for prediction of distributed wing-surface pressure and skin-friction fields.*
 
-The complete workflow is provided under `ml_tasks/gcn/`.
+The MPNN code includes feature engineering, wing-level data splitting,
+PyTorch Geometric dataset construction, training, evaluation, and ablation
+scripts. Its full-CFD preprocessing inputs are not included in this repository;
+the model artifacts and data prerequisites are described in the
+[`ml_tasks` README](ml_tasks/README.md).
 
 
 

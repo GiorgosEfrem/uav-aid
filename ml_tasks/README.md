@@ -1,346 +1,195 @@
-# Machine-Learning Tasks
+# Machine-learning tasks
 
-This directory contains the machine-learning benchmark workflows developed for
-the public UAV-AID datasets.
+This directory contains two UAV-AID aerodynamic benchmarks:
 
-The currently released benchmark is a **multilayer perceptron (MLP) aerodynamic
-surrogate** trained on the public 1,000-wing aerodynamic-coefficients dataset.
-A second workflow based on an **implicit neural representation (INR)** for
-distributed CFD surface-field prediction is under development.
-
-## Available tasks
-
-| Task | Dataset | Prediction target | Status |
+| Model | Input | Prediction | Release status |
 |---|---|---|---|
-| MLP aerodynamic surrogate | Public 1,000-wing aerodynamic-coefficients dataset | $C_L$, $C_D$, $C_{m,0}$ | **Ready** |
-| INR / geometric deep learning | Nested 100-wing full-CFD dataset | Surface pressure and wall-shear fields | **Under development** |
+| MLP (`mlp/`) | Global wing geometry, airfoil latent coordinates, operating conditions, and angle of attack | Integrated $C_L$, $C_D$, and $C_{m,0}$ | Checkpoint, splits, and inference workflow included |
+| MPNN (`mpnn/`) | A wing-surface graph with node, edge, and global features | Node-wise $C_p$ and $C_{f,x}$, $C_{f,y}$, $C_{f,z}$ fields | Code and a 500-wing patch-graph checkpoint included; CFD preprocessing data are external |
 
-Run all commands below from the **repository root**, since the scripts use
-relative paths to `data/` and `ml_tasks/`.
-
-
-
-## Directory structure
+The geometric deep-learning model is an **MPNN**. The benchmark code is
+organized as follows:
 
 ```text
 ml_tasks/
-├── mlp/
-│   ├── model_files/
-│   │   ├── data_splits/               # Frozen train/validation/test datasets
-│   │   ├── figures/                   # Training and evaluation figures
-│   │   ├── optimization/              # Hyperparameter-optimization outputs
-│   │   ├── feature_scaler.pth
-│   │   ├── target_scaler.pth
-│   │   ├── features.pkl
-│   │   ├── targets.pkl
-│   │   ├── mlp_hyperparameters.json
-│   │   ├── trained_model_state.pth
-│   │   ├── trained_state_results.json
-│   │   ├── training_history.json
-│   │   └── mlp_test_inference_results.csv
-│   ├── infer_mlp.py
-│   ├── mlp_dataset.py
-│   ├── mlp_losses.py
+├── mlp/                               # Global coefficient-regression MLP
+│   ├── model_files/                   # Frozen splits, checkpoint, scalers, results
 │   ├── mlp_model.py
-│   ├── mlp_plots.py
-│   ├── mlp_training_function.py
-│   ├── mlp_utils.py
-│   ├── optimize_mlp.py
-│   └── train_mlp.py
-├── inr/                               # INR / field-prediction workflow
-├── common_utils.py
+│   ├── train_mlp.py
+│   ├── infer_mlp.py
+│   └── optimize_mlp_k-fold.py         # K-fold optimization
+├── mpnn/                              # Surface-field message-passing network
+│   ├── model_files/                   # Feature definitions and model artifacts
+│   │   ├── model_500_patch/           # Trained checkpoint, scalers, and evaluation
+│   │   └── ablations/                 # Dataset-size and loss-weight results
+│   ├── 02_define_features_targets.py
+│   ├── 03_save_pytorch_mpnn_datasets.py
+│   ├── 04_train_mpnn.py
+│   ├── 05_evaluate_mpnn.py
+│   └── ablations/
+├── 00_uav_aid_gdl_feature_engineering.py
+├── 01_uav_aid_field_data_splits.py
+├── 11_uav_aid_nested_field_data_folds.py
 ├── uav_aid_1000_data_splits.py
-└── uav_aid_100_field_data_splits.py
+├── common_utils.py
+├── common_plots.py
+└── loss_functions.py
 ```
 
+Run commands from the **repository root**. The MLP workflow uses files in the
+repository. The MPNN preprocessing and dataset-building scripts currently
+expect compiled CFD/graph data under the project-specific
+`/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_<n>/` path; those compiled
+intermediates are not in this repository. Configure that path for your
+environment and obtain the full-CFD data before running the MPNN pipeline.
 
+## MLP aerodynamic-coefficient surrogate
 
-# MLP aerodynamic surrogate
+### Task and model
 
-## Task definition
+The `WingMLP` model in [`mlp/mlp_model.py`](mlp/mlp_model.py) predicts the
+integrated coefficients $C_L$, $C_D$, and $C_{m,0}$ for a wing at a specified
+angle of attack. It has four hidden layers, each using a linear layer, optional
+layer normalization, SiLU activation, and dropout, followed by a linear
+three-output layer. The released settings are in
+[`mlp/model_files/mlp_hyperparameters.json`](mlp/model_files/mlp_hyperparameters.json).
 
-The MLP benchmark predicts the global aerodynamic coefficients
+The persisted `features.pkl` currently contains 46 input features:
+11 planform variables, 24 B-GAN latent coordinates, three derived geometry
+variables (MAC, aspect ratio, and reference surface), four AoA-related
+variables (`AoA`, `cos_AoA`, `sin_2AoA`, and `sin_AoA_squared`), and four
+operating-condition variables (`ln_Re`, Mach number, velocity, and dynamic
+pressure `q`). Ordered feature names (`features.pkl`), target names
+(`targets.pkl`), and feature and target scalers are distributed with the
+checkpoint.
 
+**Current code/artifact mismatch:** the checked-in `train_mlp.py` defines a
+different 45-feature list (it omits `q`), while `features.pkl` has 46 entries.
+In addition, the training and inference scripts' AoA-sweep helpers request
+`AoA_squared`, `sin_AoA`, and `cos_AoA_squared`, which are absent from both
+feature lists. As checked in, the training and inference workflows do not
+complete end-to-end; synchronize the feature definitions and AoA encoding
+before retraining or running inference.
 
-$[C_L$, $C_D$, $C_{m,0}]$
+### Data splits and training
 
+The frozen split is made by `Wing_ID`, so all available AoA rows for one wing
+stay in the same partition:
 
-for a UAV wing at a specified angle of attack.
-
-Each input sample combines the wing geometry, B-GAN airfoil representation,
-operating condition, and angle of attack. Since the geometric and operating
-features remain fixed for a given wing while AoA is varied, repeated model
-evaluation over an AoA range can be used to reconstruct a complete predicted
-aerodynamic polar.
-
-The model inputs are grouped as follows:
-
-| Feature group | Inputs |
-|---|---|
-| Planform geometry | 11 sampled planform variables |
-| Airfoil geometry | 24 B-GAN latent coordinates |
-| Derived geometry | MAC, aspect ratio, reference surface |
-| Angle of attack | AoA and engineered polynomial/trigonometric terms |
-| Operating condition | Velocity, Reynolds number, $ln(Re)$, Mach number, dynamic pressure |
-
-The exact feature order used by the trained model is stored in
-[`mlp/model_files/features.pkl`](mlp/model_files/features.pkl).
-
-The prediction targets are stored in
-[`mlp/model_files/targets.pkl`](mlp/model_files/targets.pkl).
-
-
-
-## Model architecture
-
-The benchmark uses the `WingMLP` feed-forward neural network defined in
-[`mlp/mlp_model.py`](mlp/mlp_model.py).
-
-The model consists of repeated [Linear → LayerNorm → SiLU → Dropout] blocks followed by a final linear output layer predicting the three aerodynamic
-coefficients.
-
-The released benchmark configuration uses **three hidden layers**. The complete architecture and training hyperparameters are stored in:
-
-[`mlp/model_files/mlp_hyperparameters.json`](mlp/model_files/mlp_hyperparameters.json)
-
-<!-- TODO: Add MLP architecture figure -->
-
-<!--
-![UAV-AID MLP aerodynamic surrogate architecture](PATH_TO_FIGURE)
--->
-
-
-
-## Dataset split
-
-The public 1,000-wing dataset is divided into fixed training, validation, and test populations through `ml_tasks/uav_aid_1000_data_splits.py` which takes as input the `uav_aid_1000_wing_polars.csv`
-
-
-The split is performed at the **Wing_ID level**, rather than at the individual wing–AoA row level. Consequently, all available AoA records belonging to a given wing remain within the same dataset partition, preventing aerodynamic information from the same geometry from appearing in both training and evaluation populations.
-
-The frozen split contains:
-
-| Population | Wings | File |
+| Partition | Wings | File |
 |---|---:|---|
-| Training | 700 | `train_data_700.csv` |
-| Validation | 200 | `val_data_200.csv` |
-| Test | 100 | `test_data_100.csv` |
+| Training | 700 | `mlp/model_files/data_splits/train_data_700.csv` |
+| Validation | 200 | `mlp/model_files/data_splits/val_data_200.csv` |
+| Test | 100 | `mlp/model_files/data_splits/test_data_100.csv` |
 
-The generated files are stored under: `ml_tasks/mlp/model_files/data_splits/`
+The split-generation script,
+[`uav_aid_1000_data_splits.py`](uav_aid_1000_data_splits.py), reads
+`data/uav_aid_1000_wing_polars.csv`, engineers additional features, and writes
+the split CSVs. The frozen split files are already provided.
 
-The split-generation script also constructs the derived aerodynamic input
-features used during model training, including AoA transformations, dynamic
-pressure, and logarithmic Reynolds number.
+Train the MLP from the repository root with:
 
-
-
-## Training
-
-Train the benchmark model from the repository root using: `ml_tasks/mlp/train_mlp.py`
-
-The training workflow uses:
-
-```text
-ml_tasks/mlp/model_files/data_splits/train_data_700.csv
-ml_tasks/mlp/model_files/data_splits/val_data_200.csv
-ml_tasks/mlp/model_files/data_splits/test_data_100.csv
-ml_tasks/mlp/model_files/mlp_hyperparameters.json
+```bash
+python ml_tasks/mlp/train_mlp.py
 ```
 
-The current benchmark uses:
+Training uses the settings in `mlp_hyperparameters.json`, standardizes input
+features and targets using training-set statistics, runs for up to 120 epochs,
+and saves the checkpoint with the lowest validation loss. Hyperparameter
+optimization is available separately through
+`ml_tasks/mlp/optimize_mlp_k-fold.py`; it is not needed to use the released
+checkpoint.
 
-- `SEED = 42`
-- `120` training epochs
-- separate standardized feature and target spaces
-- equal loss weighting for $C_L$, $C_D$, and $C_{m,0}$
-- validation loss for selection of the retained model checkpoint
+### Checkpoint and inference
 
-The model state corresponding to the best validation result is written to: `
-```text
-ml_tasks/mlp/model_files/trained_model_state.pth
+The pretrained artifacts are in `mlp/model_files/`, including
+`trained_model_state.pth`, both scalers, feature and target definitions,
+hyperparameters, training history, and checkpoint metrics. Evaluate the frozen
+test split using the intended command:
+
+```bash
+python ml_tasks/mlp/infer_mlp.py
 ```
 
-Additional training metadata are stored in:
-```text
-trained_state_results.json
-training_history.json
-```
+Once the feature mismatch above is resolved, inference is designed to predict
+the existing test AoA records and evaluate a dense $-4^\circ$ to $23^\circ$
+AoA grid at one-degree intervals. Results are written to
+`mlp/model_files/mlp_test_inference_results.csv`; the `existing_truth` column
+distinguishes AoA values with reference data from sweep-only predictions.
 
-The committed benchmark checkpoint corresponds to the best validation state
-obtained during the released training run.
+## MPNN geometric deep-learning benchmark
 
+### Graph model and targets
 
-## Hyperparameter optimization
+`MPNN_model` in [`mpnn/mpnn_model.py`](mpnn/mpnn_model.py) encodes node and edge
+features separately, then applies six residual message-passing layers using
+mean aggregation in the released configuration. Each message uses the source
+and target node embeddings and edge attributes; updated node embeddings are
+concatenated with global wing and operating-condition features before decoding
+the node-wise targets.
 
-The MLP architecture and training configuration can be optimized using: `ml_tasks/mlp/optimize_mlp.py`
+The current feature definitions in
+[`mpnn/02_define_features_targets.py`](mpnn/02_define_features_targets.py)
+include:
 
-
-Optimization results are stored under:
-```text
-ml_tasks/mlp/model_files/optimization/
-```
-
-Running the optimization procedure is **not required** to reproduce inference with the released benchmark model. The selected configuration is already provided in:
-```text
-ml_tasks/mlp/model_files/mlp_hyperparameters.json
-```
-
-
-## Pre-trained model and inference
-
-A trained MLP benchmark and the preprocessing objects required to reproduce its predictions are distributed with the repository.
-
-The principal released artifacts are:
-
-| Artifact | Purpose |
+| Feature/target group | Contents |
 |---|---|
-| `trained_model_state.pth` | Trained PyTorch model parameters |
-| `mlp_hyperparameters.json` | Network and training configuration |
-| `feature_scaler.pth` | Fitted input-feature scaler |
-| `target_scaler.pth` | Fitted aerodynamic-target scaler |
-| `features.pkl` | Ordered model input names |
-| `targets.pkl` | Ordered model target names |
-| `trained_state_results.json` | Metrics associated with the retained checkpoint |
-| `training_history.json` | Epoch-wise training and validation history |
+| Node inputs | Non-dimensional surface coordinates and area, surface normals, and AoA-/flow-relative features |
+| Edge inputs | Relative position, edge length and direction, and the dot product of adjacent surface normals |
+| Global inputs | Wing planform and derived geometry, AoA encodings, Reynolds and Mach numbers, velocity, and dynamic pressure |
+| Node outputs | Pressure coefficient $C_p$ and three skin-friction components $C_{f,x}$, $C_{f,y}$, and $C_{f,z}$ |
+| Global reference values | $C_L$, $C_D$, and $C_{m,0}$, used for evaluation/integration |
 
-Inference on the frozen 100-wing test population can be reproduced with:
-`python ml_tasks/mlp/infer_mlp.py`
+The model's node output is the surface-field prediction. Utilities integrate
+these predicted fields to estimate global aerodynamic coefficients; they are
+not direct global outputs from the MPNN decoder. Training combines weighted
+node-wise MSE with an edge loss that matches predicted and reference
+field-differences between connected nodes.
 
-The script loads the saved model, feature definitions, target definitions, and scalers before evaluating the test population.
+The pipeline supports `custom`, `cfd`, and `patch` graph types and nested data
+sizes of 100, 200, 400, or 500 wings. `patch` is the graph type of the
+checkpoint currently included in `mpnn/model_files/model_500_patch/`. The
+model's hyperparameters are stored in
+[`mpnn/model_files/mpnn_hyperparameters.json`](mpnn/model_files/mpnn_hyperparameters.json).
 
-In addition to predictions at the retained CFD AoA points, the script evaluates each test wing over an AoA sweep from **−4° to 23° in 1° increments**, allowing continuous inspection of the predicted aerodynamic polar within that range.
+### Data prerequisites and workflow
 
-Results are written to:
-```text
-ml_tasks/mlp/model_files/mlp_test_inference_results.csv
-```
+The code expects graph, field, and aerodynamic data in compiled Parquet files
+that are not committed here. The feature-engineering script reads compiled
+graph and surface-field files from
+`/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_<n>/`, intersects their
+`(Wing_ID, AoA)` cases with the public aerodynamic data, and writes engineered
+features. The field-splitting and PyTorch Geometric dataset scripts use the
+same project-specific root. Update these paths and provide the required
+compiled inputs before using the end-to-end MPNN pipeline.
 
-The output contains:
+The pipeline stages are:
 
-* Wing_ID
-* AoA
-* CL_true
-* CL_pred
-* CD_true
-* CD_pred
-* CM0_true
-* CM0_pred
-* existing_truth
+1. `ml_tasks/00_uav_aid_gdl_feature_engineering.py` engineers node, edge, and
+   global features from compiled data. It accepts `--n_samples` (`100`, `200`,
+   `400`, or `500`) and `--graph_type` (`custom`, `cfd`, or `patch`).
+2. `ml_tasks/01_uav_aid_field_data_splits.py` creates wing-level
+   train/validation/test splits, retaining each wing in one partition.
+3. `ml_tasks/mpnn/02_define_features_targets.py` writes the ordered feature
+   and target definitions; `03_save_pytorch_mpnn_datasets.py` scales features
+   and saves PyTorch Geometric datasets.
+4. `ml_tasks/mpnn/04_train_mpnn.py` trains the model, and
+   `ml_tasks/mpnn/05_evaluate_mpnn.py` evaluates a saved checkpoint and
+   produces diagnostics.
 
+The training and evaluation scripts accept the same `--n_samples`,
+`--graph_type`, and `--seed` arguments; defaults are 100, `patch`, and 42.
+`ml_tasks/mpnn/ablations/` contains scripts and saved results for dataset-size
+and loss-weight ablations. The released 500-wing patch-graph checkpoint,
+scalers, training history, metrics, and evaluation outputs are included, but
+the generated PyTorch graph datasets required to rerun evaluation are not.
 
-`existing_truth` identifies whether the corresponding AoA has a retained CFD
-reference value or represents an inference-only point along the generated AoA
-sweep.
+## Dependencies and related documentation
 
+The MLP workflow uses Python, NumPy, pandas, PyTorch, scikit-learn, and
+Matplotlib. The MPNN workflow additionally uses PyTorch Geometric and its
+`torch_scatter` dependency. No environment lockfile is provided; install
+packages compatible with your Python and hardware environment.
 
-
-## Training and evaluation outputs
-
-The released `model_files/` directory also contains the outputs required to
-inspect the benchmark without retraining the model.
-
-These include:
-
-- training and validation loss histories;
-- coefficient $R^2$ histories;
-- predicted-versus-reference coefficient plots;
-- polar-derived aerodynamic diagnostics;
-- the frozen train/validation/test datasets;
-- hyperparameter-optimization outputs;
-- test-set inference results.
-
-Generated figures are stored under:
-
-```text
-ml_tasks/mlp/model_files/figures/
-```
-
-
-
-## Reproducibility
-
-The MLP benchmark includes the principal artifacts required for repeatable
-training and evaluation:
-
-- deterministic `Wing_ID`-level dataset splitting;
-- fixed 700 / 200 / 100 wing train/validation/test populations;
-- fixed random seed (`42`);
-- committed feature and target definitions;
-- fitted feature and target scalers;
-- committed hyperparameters;
-- pre-trained PyTorch model weights;
-- stored training history and checkpoint metrics;
-- committed test-population inference results.
-
-This allows users either to retrain the supplied benchmark or to evaluate the released pretrained model directly.
-
-
-
-# INR / geometric deep-learning benchmark
-
-> **Status: Under development**
-
-A second UAV-AID benchmark is being developed for the nested 100-wing full-CFD dataset.
-
-The workflow uses an **implicit neural representation (INR)** conditioned on
-wing geometry and operating-condition information to predict distributed wing surface quantities. The current implementation considers surface pressure and wall-shear components and provides utilities for recovering global aerodynamic coefficients from the predicted surface fields.
-
-Development scripts are currently located under:
-
-[`inr/`](inr/)
-
-The public training workflow, finalized hyperparameter configuration,
-pretrained model, inference utilities, and benchmark results have **not yet been
-released as a finalized reproducible task**. They will be added in a future
-repository update.
-
----
-
-## Dependencies
-
-For the released MLP workflow, **Python 3.9 or newer is recommended**.
-
-The principal dependencies are:
-
-```text
-numpy
-pandas
-torch
-scikit-learn
-matplotlib
-seaborn
-```
-
-The INR / geometric deep-learning workflow additionally depends on packages
-including:
-
-```text
-torch_geometric
-torch_scatter
-```
-
-Its complete environment will be documented when the benchmark is finalized.
-
-The legacy TensorFlow environment required for direct B-GAN inference is **not
-required** for the MLP benchmark. The 1,000-wing public dataset already contains
-the B-GAN latent coordinates used as model inputs, while Cartesian airfoil
-coordinates are distributed separately with the dataset.
-
----
-
-## Relationship to the UAV-AID public datasets
-
-The two machine-learning tasks correspond to the two nested UAV-AID public
-releases:
-
-| ML workflow | UAV-AID release |
-|---|---|
-| MLP aerodynamic surrogate | 1,000-wing aerodynamic-coefficients dataset |
-| INR / geometric deep learning | Nested 100-wing full-CFD dataset |
-
-The MLP benchmark uses the coefficient-level release to learn geometry- and
-AoA-dependent aerodynamic polars, while the developing INR benchmark uses the
-field-resolved CFD release for distributed surface prediction.
-
-For the overall dataset structure, design space, and public releases, see the
-[root UAV-AID README](../README.md).
+For the dataset releases and repository overview, see the
+[root README](../README.md) and [`data/README.md`](../data/README.md).
