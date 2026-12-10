@@ -1,0 +1,17 @@
+{
+    "epoch": 100,
+    "mean_train_loss": 0.058525308419311625,
+    "mean_train_loss_CL": 0.016409857198596,
+    "mean_train_loss_CD": 0.019307027384638787,
+    "mean_train_loss_CM": 0.02280842959880829,
+    "mean_val_loss": 0.1038162817598431,
+    "mean_val_loss_CL": 0.01948292478919029,
+    "mean_val_loss_CD": 0.04223322942852974,
+    "mean_val_loss_CM": 0.042100125551223756,
+    "mean_train_r2_CL": 0.9835869073867798,
+    "mean_train_r2_CD": 0.980678915977478,
+    "mean_train_r2_CM": 0.977202832698822,
+    "mean_val_r2_CL": 0.9804510831832886,
+    "mean_val_r2_CD": 0.9581248521804809,
+    "mean_val_r2_CM": 0.9586288213729859
+}

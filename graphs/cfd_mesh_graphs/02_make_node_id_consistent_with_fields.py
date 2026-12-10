@@ -165,6 +165,7 @@ if __name__ == "__main__":
     
     
     DATASET_DIRECTORY = Path("path to public_100_wings")
+    name = "wing"
     AOA = 4
     COORDINATE_TOLERANCE = 1.0e-6
     
@@ -173,19 +174,19 @@ if __name__ == "__main__":
     skipped_counter = 0
     for ID, path in id_path_pairs:
         
-        # if not os.path.exists(os.path.join(path, f"wing_{ID}_aoa_{AOA}_field_data.csv")):
+        # if not os.path.exists(os.path.join(path, f"{name}_{ID}_aoa_{AOA}_field_data.csv")):
         #     print(f"Skipping {ID}: no field data for AOA={AOA}")
         #     skipped_counter += 1
         #     continue
         
-        # if os.path.exists(os.path.join(path, f"wing_{ID}_cfd_mesh_surface_graph.csv")):
-        #     print(f"Already processed wing_{ID}")
+        # if os.path.exists(os.path.join(path, f"{name}_{ID}_cfd_mesh_surface_graph.csv")):
+        #     print(f"Already processed {name}_{ID}")
         #     continue
         
         renumber_ansa_graph_with_fluent_nodes(
-            ansa_graph_file=os.path.join(path, f"wing_{ID}_cfd_mesh_surface_graph_ansa_idx.csv"),
-            field_data_file=os.path.join(path, f"wing_{ID}_aoa_{AOA}_field_data.csv"),
-            output_file=os.path.join(path, f"wing_{ID}_cfd_mesh_surface_graph.csv"),
+            ansa_graph_file=os.path.join(path, f"{name}_{ID}_cfd_mesh_surface_graph_ansa_idx.csv"),
+            field_data_file=os.path.join(path, f"{name}_{ID}_aoa_{AOA}_field_data.csv"),
+            output_file=os.path.join(path, f"{name}_{ID}_cfd_mesh_surface_graph.csv"),
             coordinate_tolerance=COORDINATE_TOLERANCE,
         )
         

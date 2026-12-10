@@ -24,6 +24,29 @@ from scripts.plot_config import configure_matplotlib
 configure_matplotlib()
 
 
+
+def manuscript_plot_labels():
+    """MathText labels keyed by existing column and parameter names."""
+    return {
+        "patch_count": "Patch count",
+        "leading_edge_fraction": r"$f_{\mathrm{LE}}$",
+        "max_seed_angle_deg": r"$\theta_{\mathrm{seed,max}}$ (deg)",
+        "max_edge_angle_deg": r"$\theta_{\mathrm{edge,max}}$ (deg)",
+        "CL_coarse_minus_xml": r"$\Delta C_L$",
+        "CD_coarse_minus_xml": r"$\Delta C_D$",
+        "CMy_coarse_minus_xml": r"$\Delta C_{m,0}$",
+        "Cp_area_rmse": r"$C_p$",
+        "Cf_x_area_rmse": r"$C_{f,x}$",
+        "Cf_y_area_rmse": r"$C_{f,y}$",
+        "Cf_z_area_rmse": r"$C_{f,z}$",
+        "Cp": r"$C_p$",
+        "Cf_x": r"$C_{f,x}$",
+        "Cf_y": r"$C_{f,y}$",
+        "Cf_z": r"$C_{f,z}$",
+    }
+
+
+
 def parse_node_ids(values):
     # Read as strings first so IDs are never rounded through a float.
     ids = values.astype("string").str.strip()
@@ -410,37 +433,49 @@ def coefficients(fields, geometry, aoa, sref, mac):
 
 
 def plot_contours(output, wing_id, coords, triangles, dense, coarse, aoa, target_names):
-    """Plot the two faces of the wing with shared dense/coarse color limits."""
+    """Plot dense, coarse, and signed coarse-minus-dense fields."""
     import matplotlib.pyplot as plt
     from matplotlib.collections import PolyCollection
     from matplotlib.colors import Normalize, TwoSlopeNorm
 
+    labels = manuscript_plot_labels()
     xyz = coords[triangles]
     normal_z = np.cross(xyz[:, 1] - xyz[:, 0], xyz[:, 2] - xyz[:, 0])[:, 2]
-    xy = xyz[:, :, [1, 0]]  # span across the page, streamwise coordinate vertically
+    xy = xyz[:, :, [1, 0]]
     sides = (normal_z > 0, normal_z < 0)
 
     for column, name in enumerate(target_names):
-        # Display the same triangle averages for both fields on the same surface.
-        values = (dense[triangles, column].mean(axis=1), coarse[triangles, column].mean(axis=1))
+        values = (
+            dense[triangles, column].mean(axis=1),
+            coarse[triangles, column].mean(axis=1),
+        )
         residual = values[1] - values[0]
         lo = min(v.min() for v in values)
         hi = max(v.max() for v in values)
+
         if lo == hi:
             margin = max(abs(lo) * 1e-6, 1e-12)
             lo, hi = lo - margin, hi + margin
+
         norm = Normalize(lo, hi)
         limit = max(float(np.abs(residual).max()), 1e-12)
         error_norm = TwoSlopeNorm(vmin=-limit, vcenter=0, vmax=limit)
-        fig, axes = plt.subplots(2, 3, figsize=(14, 7), sharex=True, sharey=True,
-                                 layout="constrained")
+
+        fig, axes = plt.subplots(
+            2, 3, figsize=(14, 7), sharex=True,
+            sharey=True, layout="constrained"
+        )
+
         for row, (mask, side) in enumerate(zip(sides, ("Upper", "Lower"))):
-            for col, (field, label) in enumerate(zip(
-                (*values, residual), ("Dense CFD", "Coarse patch values", "Coarse − dense")
+            for col, (field, title) in enumerate(zip(
+                (*values, residual),
+                ("Dense CFD", "Coarse patch values", "Coarse − dense")
             )):
                 ax = axes[row, col]
                 collection = PolyCollection(
-                    xy[mask], array=field[mask], edgecolors="none",
+                    xy[mask],
+                    array=field[mask],
+                    edgecolors="none",
                     cmap="RdBu_r" if col == 2 else "viridis",
                     norm=error_norm if col == 2 else norm,
                 )
@@ -448,42 +483,67 @@ def plot_contours(output, wing_id, coords, triangles, dense, coarse, aoa, target
                 ax.set_xlim(coords[:, 1].min(), coords[:, 1].max())
                 ax.set_ylim(coords[:, 0].max(), coords[:, 0].min())
                 ax.set_aspect("equal")
-                ax.set_title(f"{side} | {label}")
+                ax.set_title(f"{side} | {title}")
+
                 if row == 1:
-                    ax.set_xlabel("Spanwise y [m]")
+                    ax.set_xlabel(r"Spanwise $y$ (m)")
                 if col == 0:
-                    ax.set_ylabel("Streamwise x [m]")
+                    ax.set_ylabel(r"Streamwise $x$ (m)")
                 if col == 1:
                     shared_color = collection
                 if col == 2:
                     error_color = collection
-        fig.colorbar(shared_color, ax=axes[:, :2], orientation="horizontal", shrink=0.65, label=name)
-        fig.colorbar(error_color, ax=axes[:, 2], orientation="horizontal", shrink=0.8,
-                     label=f"Δ{name}")
-        fig.suptitle(f"Wing {wing_id} | {name} | AoA {aoa:+g}°")
+
+                ax.grid(False, which="both")
+
+        symbol = labels[name]
+        fig.colorbar(
+            shared_color, ax=axes[:, :2],
+            orientation="horizontal", shrink=0.65, label=symbol
+        )
+        fig.colorbar(
+            error_color, ax=axes[:, 2],
+            orientation="horizontal", shrink=0.8,
+            label=f"{symbol} (coarse − dense)"
+        )
+        fig.suptitle(
+            f"Wing {wing_id} | {symbol} | " + rf"$\alpha={aoa:+g}^\circ$"
+        )
         fig.savefig(output / f"{name}_aoa_{aoa:+g}.png", dpi=150)
         plt.close(fig)
 
 
+
 def plot_graph(path, wing_id, coords, edge_index):
-    """Draw the actual coarse patch centroids and inherited edges in 3D."""
+    """Draw coarse patch centroids and inherited edges in 3D."""
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Line3DCollection
 
     undirected = edge_index[:, edge_index[0] < edge_index[1]].T
     segments = coords[undirected]
-    fig, axes = plt.subplots(1, 2, figsize=(14, 7), subplot_kw={"projection": "3d"},
-                             layout="constrained")
+
+    fig, axes = plt.subplots(
+        1, 2, figsize=(14, 7),
+        subplot_kw={"projection": "3d"}, layout="constrained"
+    )
+
     for ax, elev, azim in zip(axes, (65, 20), (-80, -55)):
-        ax.add_collection3d(Line3DCollection(segments, colors="#526679", linewidths=0.25,
-                                              alpha=0.45))
+        ax.add_collection3d(Line3DCollection(
+            segments, colors="#526679", linewidths=0.25, alpha=0.45
+        ))
         ax.scatter(*coords.T, s=2, color="#137e8e", depthshade=False)
         ax.set_box_aspect(np.maximum(np.ptp(coords, axis=0), 1e-6))
-        ax.set(xlabel="x [m]", ylabel="y [m]", zlabel="z [m]")
+        ax.set(xlabel=r"$x$ (m)", ylabel=r"$y$ (m)", zlabel=r"$z$ (m)")
         ax.view_init(elev=elev, azim=azim)
-    fig.suptitle(f"Wing {wing_id} coarse graph | {len(coords):,} nodes · {len(undirected):,} edges")
+
+    fig.suptitle(
+        f"Wing {wing_id} coarse graph | "
+        f"{len(coords):,} nodes · {len(undirected):,} edges"
+    )
     fig.savefig(path, dpi=180)
     plt.close(fig)
+
+
 
 
 def prepare_patch_growth(coords, normals, fine_edges, max_edge_angle_deg):
@@ -570,56 +630,89 @@ def build_coarse_edges(fine_edges, fine_to_patch, patch_coords, max_length_m=Non
 
 
 def plot_ablation_lines(results, output, parameter, levels, metrics, sample_label):
-    """Save one line figure per metric group, with one curve per AoA."""
+    """Plot mean signed coefficient differences or mean field RMSE at each AoA."""
     import matplotlib.pyplot as plt
 
-    label = {
-        "patch_count": "Patch count",
-        "leading_edge_fraction": "Leading-edge chord fraction",
-        "max_seed_angle_deg": "Seed-normal cap [deg]",
-        "max_edge_angle_deg": "Fine-edge normal-angle cap [deg]",
-    }[parameter]
+    labels = manuscript_plot_labels()
+    parameter_label = labels[parameter]
     aoas = np.sort(results["aoa"].unique())
-    aoa_positions = np.full(len(aoas), 0.5)
-    if len(aoas) > 1:
-        aoa_positions = (aoas - aoas[0]) / (aoas[-1] - aoas[0])
-    aoa_colors = plt.get_cmap("viridis")(0.12 + 0.76 * aoa_positions)
+    positions = np.full(len(aoas), 0.5)
 
+    if len(aoas) > 1:
+        positions = (aoas - aoas[0]) / (aoas[-1] - aoas[0])
+
+    colors = plt.get_cmap("viridis")(0.12 + 0.76 * positions)
     legend_columns = min(len(aoas), 8)
     legend_rows = (len(aoas) + legend_columns - 1) // legend_columns
     header_height = 0.65 + 0.20 * legend_rows
-    line_figure_height = 3.55 + header_height
+    figure_height = 3.55 + header_height
+
     for kind, items in metrics.items():
-        lines, axes = plt.subplots(1, len(items),
-                                   figsize=(max(9, 4.5 * len(items)), line_figure_height),
-                                   squeeze=False)
-        for ax, (column, title, scale) in zip(axes[0], items):
-            table = results.pivot(index="aoa", columns=parameter, values=column)
-            data = table.reindex(index=aoas, columns=levels).to_numpy() * scale
-            for angle, values, color in zip(aoas, data, aoa_colors):
-                ax.plot(levels, values, "o-", color=color, markersize=4, label=f"{angle:+g}°")
+        fig, axes = plt.subplots(
+            1, len(items),
+            figsize=(max(9, 4.5 * len(items)), figure_height),
+            squeeze=False
+        )
+
+        for ax, (column, _, scale) in zip(axes[0], items):
+            symbol = labels[column]
+            unit = " (drag counts)" if column == "CD_coarse_minus_xml" else ""
+            ylabel = (
+                f"Mean signed {symbol}{unit}" if kind == "loads"
+                else f"Mean area-weighted RMSE of {symbol}"
+            )
+
+            table = results.pivot(
+                index="aoa", columns=parameter, values=column
+            )
+            data = table.reindex(
+                index=aoas, columns=levels
+            ).to_numpy() * scale
+
+            for angle, values, color in zip(aoas, data, colors):
+                ax.plot(
+                    levels, values, "o-", color=color,
+                    markersize=4, label=f"{angle:+g}°"
+                )
+
             if kind == "loads":
                 ax.axhline(0, color="0.55", lw=0.8)
+
             ax.grid(alpha=0.25)
-            ax.set(xlabel=label, ylabel=title, xticks=levels, xticklabels=[f"{v:g}" for v in levels])
+            ax.set(
+                xlabel=parameter_label,
+                ylabel=ylabel,
+                xticks=levels,
+                xticklabels=[f"{v:g}" for v in levels]
+            )
+
         handles, legend_labels = axes[0, 0].get_legend_handles_labels()
-        # Matplotlib fills columns first. Keep each displayed row in AoA order.
-        legend_order = [
+        order = [
             i for column in range(legend_columns)
             for i in range(column, len(aoas), legend_columns)
         ]
-        title = lines.suptitle(f"{sample_label} | {label}", y=1 - 0.10 / line_figure_height)
-        title.set_in_layout(False)
-        lines.legend(
-            [handles[i] for i in legend_order],
-            [legend_labels[i] for i in legend_order],
-            title="AoA", loc="upper center",
-            bbox_to_anchor=(0.5, 1 - 0.37 / line_figure_height),
-            ncol=legend_columns, fontsize=8, frameon=False,
+
+        title = fig.suptitle(
+            f"{sample_label} | Mean across wings at each "
+            + r"$\alpha$" + f" | {parameter_label}",
+            y=1 - 0.10 / figure_height
         )
-        lines.tight_layout(rect=(0, 0, 1, 1 - header_height / line_figure_height))
-        lines.savefig(output / f"{parameter}_{kind}_lines.png", dpi=170)
-        plt.close(lines)
+        title.set_in_layout(False)
+
+        fig.legend(
+            [handles[i] for i in order],
+            [legend_labels[i] for i in order],
+            title=r"$\alpha$",
+            loc="upper center",
+            bbox_to_anchor=(0.5, 1 - 0.37 / figure_height),
+            ncol=legend_columns, fontsize=8, frameon=False
+        )
+        fig.tight_layout(
+            rect=(0, 0, 1, 1 - header_height / figure_height)
+        )
+        fig.savefig(output / f"{parameter}_{kind}_lines.png", dpi=170)
+        plt.close(fig)
+    
 
 
 def summarize_wings(results, configuration_columns, metric_columns):
@@ -639,45 +732,121 @@ def summarize_wings(results, configuration_columns, metric_columns):
     return per_wing.reset_index(), means.join(coverage).reset_index()
 
 
-def plot_interaction_heatmaps(summary, output, parameter, levels, patch_counts, metrics,
-                              sample_size, fixed_settings, candidate):
-    """Plot mean per-wing RMS and report the contributing wing count in every cell."""
+def plot_interaction_heatmaps(
+    summary, output, parameter, levels, patch_counts,
+    metrics, sample_size, fixed_settings, candidate
+):
+    """Show mean wing-wise AoA RMS and valid-wing counts in each cell."""
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
 
-    ylabel = {
-        "max_seed_angle_deg": "Seed-normal cap [deg]",
-        "leading_edge_fraction": "Leading-edge chord fraction",
-    }[parameter]
+    labels = manuscript_plot_labels()
+    parameter_label = labels[parameter]
+
+    fixed_settings = (
+        fixed_settings
+        .replace("Leading-edge fraction", labels["leading_edge_fraction"])
+        .replace(
+            "Seed-normal cap",
+            labels["max_seed_angle_deg"].replace(" (°)", "")
+        )
+        .replace(
+            "Fine-edge cap",
+            labels["max_edge_angle_deg"].replace(" (°)", "")
+        )
+    )
+
     for kind, items in metrics.items():
-        fig, axes = plt.subplots(1, len(items), figsize=(4.65 * len(items), 4.75),
-                                 layout="constrained", squeeze=False)
-        for ax, (column, title, scale) in zip(axes[0], items):
-            grid = summary.pivot(index=parameter, columns="patch_count", values=column)
-            grid = grid.reindex(index=levels, columns=patch_counts).to_numpy() * scale
-            counts = summary.pivot(index=parameter, columns="patch_count", values=f"{column}_n_wings")
-            counts = counts.reindex(index=levels, columns=patch_counts).fillna(0).to_numpy(dtype=int)
+        fig, axes = plt.subplots(
+            1, len(items),
+            figsize=(4.65 * len(items), 4.75),
+            layout="constrained", squeeze=False
+        )
+
+        for ax, (column, _, scale) in zip(axes[0], items):
+            symbol = labels[column]
+            unit = " (drag counts)" if column == "CD_coarse_minus_xml" else ""
+
+            panel_title = (
+                f"Mean per-wing RMS of {symbol}{unit}"
+                if kind == "loads"
+                else f"Mean per-wing RMS of field RMSE ({symbol})"
+            )
+
+            grid = summary.pivot(
+                index=parameter, columns="patch_count", values=column
+            )
+            grid = grid.reindex(
+                index=levels, columns=patch_counts
+            ).to_numpy() * scale
+
+            counts = summary.pivot(
+                index=parameter, columns="patch_count",
+                values=f"{column}_n_wings"
+            )
+            counts = counts.reindex(
+                index=levels, columns=patch_counts
+            ).fillna(0).to_numpy(dtype=int)
+
             finite = grid[np.isfinite(grid)]
             vmax = max(finite.max(), 1e-12) if finite.size else 1.0
             cmap = plt.get_cmap("viridis").copy()
             cmap.set_bad("#e5e7eb")
-            image = ax.imshow(np.ma.masked_invalid(grid), origin="lower", aspect="auto",
-                              cmap=cmap, vmin=0, vmax=vmax)
+
+            im = ax.imshow(
+                np.ma.masked_invalid(grid),
+                origin="lower", aspect="auto",
+                cmap=cmap, vmin=0, vmax=vmax
+            )
+
             for (row, col), value in np.ndenumerate(grid):
                 label = f"{value:.3g}" if np.isfinite(value) else "—"
                 label += f"\n{counts[row, col]}/{sample_size}"
-                color = "white" if np.isfinite(value) and value < 0.48 * vmax else "#152234"
-                ax.text(col, row, label, ha="center", va="center", fontsize=8, color=color)
+                color = (
+                    "white"
+                    if np.isfinite(value) and value < 0.48 * vmax
+                    else "#152234"
+                )
+                ax.text(
+                    col, row, label,
+                    ha="center", va="center",
+                    fontsize=8, color=color
+                )
+
                 if (patch_counts[col], levels[row]) == candidate:
-                    ax.add_patch(Rectangle((col - 0.5, row - 0.5), 1, 1, fill=False,
-                                           edgecolor="#f97316", linewidth=2, clip_on=False))
-            ax.set(xlabel="Patch count", ylabel=ylabel, title=title,
-                   xticks=np.arange(len(patch_counts)), xticklabels=[f"{v:,}" for v in patch_counts],
-                   yticks=np.arange(len(levels)), yticklabels=[f"{v:g}" for v in levels])
-            fig.colorbar(image, ax=ax, shrink=0.82)
-        metric_label = "Mean per-wing RMS load error" if kind == "loads" else "Mean per-wing field RMSE"
-        fig.suptitle(f"{sample_size} sampled wings | {metric_label}\n{fixed_settings}")
-        fig.savefig(output / f"patch_count_vs_{parameter}_{kind}_heatmaps.png", dpi=170)
+                    ax.add_patch(Rectangle(
+                        (col - 0.5, row - 0.5), 1, 1,
+                        fill=False, edgecolor="#f97316",
+                        linewidth=2, clip_on=False
+                    ))
+
+            ax.set(
+                xlabel="Patch count",
+                ylabel=parameter_label,
+                title=panel_title,
+                xticks=np.arange(len(patch_counts)),
+                xticklabels=[f"{v:,}" for v in patch_counts],
+                yticks=np.arange(len(levels)),
+                yticklabels=[f"{v:g}" for v in levels]
+            )
+
+            # Override the global axes.grid=True setting.
+            ax.grid(False, which="both")
+            fig.colorbar(im, ax=ax, shrink=0.82)
+
+        aggregation = (
+            "RMS over AoAs per wing, then mean across wings"
+            if kind == "loads"
+            else "Area-weighted field RMSE; RMS over AoAs per wing, "
+                 "then mean across wings"
+        )
+        fig.suptitle(
+            f"{sample_size} sampled wings | {aggregation}\n{fixed_settings}"
+        )
+        fig.savefig(
+            output / f"patch_count_vs_{parameter}_{kind}_heatmaps.png",
+            dpi=170
+        )
         plt.close(fig)
 
 
@@ -706,11 +875,15 @@ def read_completed_wing(path, wing_id, configurations, aoas, metrics, references
         return None
 
 
+
+
+
+
 if __name__ == "__main__":
     PATCH_COUNTS = [4000, 6000, 8000, 10000, 12000]
     LEADING_EDGE_FRACTIONS = [0.04, 0.08, 0.12, 0.16]
     SEED_ANGLES_DEG = [5.0, 10.0, 15.0, 20.0]
-    EDGE_ANGLES_DEG = [20.0, 30.0, 40.0, 50.0]
+    EDGE_ANGLES_DEG = [2.0, 3.0, 4.0, 5.0]
     BASE_PATCH_COUNT = 8000
     SAMPLE_SIZE = 10
     RESUME = True
@@ -721,7 +894,7 @@ if __name__ == "__main__":
     # DATASET_PATH = Path("Z:/public_100_wings")
     
     MAX_SEED_ANGLE_DEG = 5.0
-    MAX_EDGE_ANGLE_DEG = 40.0
+    MAX_EDGE_ANGLE_DEG = 4.0
     LEADING_EDGE_CHORD_FRACTION = 0.16
     MAX_COARSE_EDGE_LENGTH_M = None  # Centroid-to-centroid distance in metres.
     PRESSURE_REFERENCE_PA = 0.0

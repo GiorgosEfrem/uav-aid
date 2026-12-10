@@ -472,9 +472,9 @@ def build_patch_geometry(coords, normals, area, fine_to_patch, seeds):
     return patch_coords, patch_normals, geometry
 
 
-def find_field_files(folder_path, wing_id):
+def find_field_files(folder_path, name, wing_id):
     """Index field exports by numeric AoA, including decimal or signed filenames."""
-    prefix, suffix = f"wing_{wing_id}_aoa_", "_field_data.csv"
+    prefix, suffix = f"{name}_{wing_id}_aoa_", "_field_data.csv"
     files = {}
     for path in sorted(folder_path.glob(f"{prefix}*{suffix}")):
         try:

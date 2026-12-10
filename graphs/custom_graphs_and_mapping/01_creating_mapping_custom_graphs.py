@@ -33,7 +33,7 @@ from custom_patch_graphs import (
 if __name__ == "__main__":
 
     DATASET_DIRECTORY = Path("Z:/public_100_wings")
-    
+    name = "wing"
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
     
     PATCH_COUNT = 8000
@@ -51,11 +51,11 @@ if __name__ == "__main__":
     
     SAVE_GRAPH_PLOT = False
     SAVE_CONTOURS   = False
-    SAVE_PATCH_MAP  = False
-    
+    SAVE_PATCH_MAP  = True
+     
     PLOT_AOAS = (-4.0, 4.0)  # None plots every mapped AoA.
 
-    if SAVE_GRAPH_PLOT:
+    if SAVE_GRAPH_PLOT or SAVE_CONTOURS or SAVE_PATCH_MAP:
         import matplotlib
 
         matplotlib.use("Agg")
@@ -63,16 +63,16 @@ if __name__ == "__main__":
         
     for ID, _ in id_path_pairs:
         
-        if ID <= 9782:
-            print(f"Skipping Wing ID: {ID} because it is less than 9782.")
+        if ID <= 0:
+            print(f"Skipping Wing ID: {ID} because it is less than 0.")
             continue
         
 
-        folder_path = DATASET_DIRECTORY / f"wing_{ID}"
+        folder_path = DATASET_DIRECTORY / f"{name}_{ID}"
         print(f"\nProcessing Wing ID: {ID} at path: {folder_path}", flush=True)
 
-        XML_FILE = folder_path / f"wing_{ID}.xml"
-        CFD_MESH_GRAPH_FILE = folder_path / f"wing_{ID}_cfd_mesh_surface_graph.csv"
+        XML_FILE = folder_path / f"{name}_{ID}.xml"
+        CFD_MESH_GRAPH_FILE = folder_path / f"{name}_{ID}_cfd_mesh_surface_graph.csv"
         CUSTOM_GRAPH_FILE = folder_path / f"custom_graph_{ID}.csv"
         MAPPED_GRAPH_FILE = folder_path / f"custom_graph_{ID}_maps.npz"
         MAPPING_RESULTS_FILE = folder_path / f"custom_graph_{ID}_mapping_results.csv"
@@ -88,7 +88,7 @@ if __name__ == "__main__":
         if not np.isfinite(q) or q <= 0:
             raise ValueError(f"Wing {ID}: expected positive finite dynamic pressure, got {q} Pa.")
 
-        field_files = find_field_files(folder_path, ID)
+        field_files = find_field_files(folder_path, name, ID)
         cases = xml_dict["Results"][["AoA", "CL", "CD", "Cm_0"]].astype(float)
         available = cases["AoA"].isin(field_files)
         missing_aoas = cases.loc[~available, "AoA"].tolist()
@@ -164,7 +164,7 @@ if __name__ == "__main__":
             aoas.append(aoa)
             targets.append(mapped)
             results.append({
-                "Wing_ID": ID,
+                "{name}_ID": ID,
                 "patch_count": PATCH_COUNT,
                 "num_nodes": len(patch_coords),
                 "aoa": aoa,
