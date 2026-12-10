@@ -13,7 +13,7 @@ from matplotlib.colors import Normalize
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
-from mpnn_utils import infer_mpnn_model
+from .mpnn_utils import infer_mpnn_model
 from scripts.plot_config import configure_matplotlib
 
 
@@ -71,8 +71,12 @@ def _plot_aoa_summary(records, columns, labels, path, *, signed):
         groups[row["aoa_deg"]].append(row)
     n_wings = [len(groups[angle]) for angle in aoa]
 
+    rmse_limits = {"cp_area_rmse": 0.5, "cf_magnitude_area_rmse": 2.5e-3}
+    height = 1.8 * len(columns) + 1.8
+    if any(column in rmse_limits for column in columns):
+        height *= 0.8
     fig, axes = plt.subplots(
-        len(columns) + 1, 1, sharex=True, figsize=(7, 1.8 * len(columns) + 1.8),
+        len(columns) + 1, 1, sharex=True, figsize=(7, height),
         height_ratios=[2] * len(columns) + [1], layout="constrained",
     )
     for ax, column, label in zip(axes, columns, labels):
@@ -86,6 +90,8 @@ def _plot_aoa_summary(records, columns, labels, path, *, signed):
             ax.axhline(0, color="0.25", linewidth=0.8)
         ax.set_ylabel(label)
         ax.ticklabel_format(axis="y", style="sci", scilimits=(-2, 3))
+        if column in rmse_limits:
+            ax.set_ylim(0, rmse_limits[column])
 
     axes[0].legend(loc="best", ncol=3)
     axes[-1].plot(aoa, n_wings, "o-", color="0.3", ms=3)
@@ -215,13 +221,30 @@ def _plot_section(coords, surfaces, station, truth, pred, title, path):
     fig, ax = plt.subplots(figsize=(7, 4.6), layout="constrained")
     handles = []
     for x, field, side in sections:
-        colors = ("tab:blue", "tab:cyan") if side == "Upper" else ("tab:red", "tab:orange")
+        color = "0.15" if side == "Upper" else "0.60"
         xi = (x - x_min) / (x_max - x_min)
         for i, label in enumerate(("Patch truth", "MPNN")):
             points = np.stack((xi, field[:, :, i]), axis=2)
-            color = colors[i]
-            ax.add_collection(LineCollection(points, colors=color, linewidths=1.3))
-            handles.append(Line2D([], [], color=color, label=f"{side} · {label}"))
+            linestyle = "-" if i == 0 else "--"
+            # Join touching triangle segments so dashes continue across them.
+            points = np.where(
+                (points[:, 0, 0] > points[:, 1, 0])[:, None, None],
+                points[:, ::-1], points,
+            )
+            points = points[np.argsort(points[:, 0, 0], kind="stable")]
+            paths = []
+            for segment in points:
+                if paths and np.allclose(paths[-1][-1], segment[0], rtol=1e-7, atol=1e-10):
+                    paths[-1].append(segment[1])
+                else:
+                    paths.append(list(segment))
+            ax.add_collection(LineCollection(
+                paths, colors=color, linewidths=1.5, linestyles=linestyle,
+            ))
+            handles.append(Line2D(
+                [], [], color=color, linewidth=1.5, linestyle=linestyle,
+                label=f"{side} · {label}",
+            ))
     ax.autoscale()
     ax.set_xlim(0, 1)
     ax.invert_yaxis()

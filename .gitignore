@@ -223,6 +223,7 @@ __marimo__/
 
 data/coord_seligFmt/
 ml_tasks/illegal/
+ml_tasks/benchmark_wing/
 
 *.cas.h5
 *.dat.h5

@@ -2,6 +2,8 @@ import pickle as pkl
 import json
 import sys
 import argparse
+import numpy as np
+import os
 
 import torch
 from torch_geometric.loader import DataLoader
@@ -10,13 +12,24 @@ from torch_geometric.data import InMemoryDataset
 from pathlib import Path
 
 # Add repository root to Python path
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 
 from mpnn_model import MPNN_model
 from mpnn_plots import plot_pred_vs_truth_mpnn
-from ml_tasks.common_utils import set_seed
+from mpnn_utils import get_CLmax_CDmin_mpnn
 from mpnn_test_diagnostics import plot_mpnn_test_diagnostics
+
+from ml_tasks.common_utils import set_seed
+from ml_tasks.common_plots import (
+    plot_clmax_density_heatmap, 
+    plot_cdmin_density_heatmap
+)
+
+
+import time
+
+
 
 parser = argparse.ArgumentParser(description="Evaluate MPNN model on UAV-AID datasets.")
 
@@ -45,9 +58,9 @@ DEVICE ='cuda' if torch.cuda.is_available() else 'cpu'
 print(f"\nUsing device: {DEVICE}", flush=True)
 
 
-MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
+MODEL_FOLDER_PATH = Path("ml_tasks/mpnn/model_files")
 
-TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}"
+TRAINED_MODEL_FOLDER_PATH = MODEL_FOLDER_PATH / f"model_{NUM_SAMPLES}_{GRAPH_TYPE}"
 
 DATASETS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{NUM_SAMPLES}/data_splits/datasets/")
 
@@ -79,13 +92,13 @@ print("Done", flush=True)
 # Load scalers
 print("\n2. Loading scalers...", flush=True)
 with open(TRAINED_MODEL_FOLDER_PATH / "node_feature_scaler.pth", "rb") as f:
-    node_feature_scaler = torch.load(f, map_location=DEVICE)
+    node_feature_scaler = torch.load(f, map_location=DEVICE, weights_only=False)
 with open(TRAINED_MODEL_FOLDER_PATH / "node_target_scaler.pth", "rb") as f:
-    node_target_scaler = torch.load(f, map_location=DEVICE)
+    node_target_scaler = torch.load(f, map_location=DEVICE, weights_only=False)
 with open(TRAINED_MODEL_FOLDER_PATH / "edge_feature_scaler.pth", "rb") as f:
-    edge_feature_scaler = torch.load(f, map_location=DEVICE)
+    edge_feature_scaler = torch.load(f, map_location=DEVICE, weights_only=False)
 with open(TRAINED_MODEL_FOLDER_PATH / "global_feature_scaler.pth", "rb") as f:
-    global_feature_scaler = torch.load(f, map_location=DEVICE)
+    global_feature_scaler = torch.load(f, map_location=DEVICE, weights_only=False)
 print("Done", flush=True)
 
 
@@ -139,7 +152,6 @@ test_loader = DataLoader(
 print("Done", flush=True)
 
 
-
 ################################## LOAD THE TRAINED MODEL ##################################
 print("\n5. Loading the model...", flush=True)
 model = MPNN_model(
@@ -164,10 +176,12 @@ model = MPNN_model(
     node_targets=node_targets
 ).to(DEVICE)
 
-trained_model_state = torch.load(TRAINED_MODEL_FOLDER_PATH / "trained_model_state.pth", map_location=DEVICE)
+trained_model_state = torch.load(TRAINED_MODEL_FOLDER_PATH / "trained_model_state.pth", 
+                                 map_location=DEVICE, 
+                                 weights_only=True)
 model.load_state_dict(trained_model_state)
 model.eval()
-
+print("Done", flush=True)
 
 
 
@@ -213,28 +227,59 @@ with torch.no_grad():
     )
     
     
+    # CLmax and CDmin DENSITY HEATMAPS
+    AoA_grid_deg = np.arange(-5.0, 22.0, 1.0)
     
-    # plot_mpnn_test_diagnostics(
-    #     model,
-    #     test_loader,
-    #     node_features=node_features,
-    #     node_targets=node_targets,
-    #     global_features=global_features,
-    #     global_targets=global_targets,
-    #     node_feature_scaler=node_feature_scaler,
-    #     node_target_scaler=node_target_scaler,
-    #     global_feature_scaler=global_feature_scaler,
-    #     output_dir=PLOT_PATH / "test_diagnostics",
-    #     wing_cases={1:    [-4.0, 4.0, 12.0],
-    #                 226:  [-4.0, 4.0, 12.0],
-    #                 3654: [-4.0, 4.0, 12.0],
-    #                 8273: [-4.0, 4.0, 12.0],
-    #                 447:  [-4.0, 4.0, 12.0]}
-    #     )
+    (aoa_true_clmax_all,
+     aoa_true_cdmin_all,
+     cl_true_all,
+     cd_true_all,
+     aoa_pred_clmax_all,
+     aoa_pred_cdmin_all,
+     cl_pred_all,
+     cd_pred_all
+     ) = get_CLmax_CDmin_mpnn(
+        model=model,
+        dataset=test_dataset,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        node_features=node_features,
+        global_features=global_features,
+        device=DEVICE,
+        aoa_grid_deg=AoA_grid_deg
+    )
     
-
-
-# 399
-# 6449
-# 7167
-# 8650
+    plot_clmax_density_heatmap(
+            aoa_true=aoa_true_clmax_all,
+            cl_true=cl_true_all,
+            aoa_pred=aoa_pred_clmax_all,
+            cl_pred=cl_pred_all,
+            save_path=os.path.join(PLOT_PATH, f"clmax_aoa_kde_test.png"),
+            xlim=(10., 25.),
+            levels=15
+        )
+    
+    plot_cdmin_density_heatmap(
+        aoa_true=aoa_true_cdmin_all,
+        cd_true=cd_true_all,
+        aoa_pred=aoa_pred_cdmin_all,
+        cd_pred=cd_pred_all,
+        save_path=os.path.join(PLOT_PATH, f"cdmin_aoa_kde_test.png"),
+        xlim=(-8., 6.),
+        levels=15
+    )
+    
+    plot_mpnn_test_diagnostics(
+        model,
+        test_loader,
+        node_features=node_features,
+        node_targets=node_targets,
+        global_features=global_features,
+        global_targets=global_targets,
+        node_feature_scaler=node_feature_scaler,
+        node_target_scaler=node_target_scaler,
+        global_feature_scaler=global_feature_scaler,
+        output_dir=PLOT_PATH / "test_diagnostics",
+        wing_cases=None
+    )
