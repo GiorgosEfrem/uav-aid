@@ -99,9 +99,10 @@ The present repository focuses on the resulting datasets, their audit and charac
 
 ```text
 uav-aid/
-├── data/                  # Public dataset files and frozen ID lists
-├── scripts/               # Dataset analysis, audit, plotting, and selection
-│   └── README.md          # Script inventory, inputs, outputs, and commands
+├── airfoil_bgan/          # Airfoil generator and pretrained B-GAN checkpoint
+│   └── bgan_8_0/
+├── data/                  # Public coefficient data, registry, and frozen ID lists
+├── fetch_fields_fluent/   # Extract surface and slice fields from Fluent files
 ├── figures_tables/        # Pre-generated manuscript/public-release outputs
 │   ├── chapter_32/        # Airfoil-representation outputs
 │   ├── chapter_33/        # Design-space maps and distributions
@@ -114,17 +115,23 @@ uav-aid/
 │   ├── chapter_72/        # Polar-derived characteristics
 │   ├── chapter_73/        # Stall-related behavior
 │   └── chapter_74/        # Geometry/operating-condition trends
+├── graphs/                # Graph construction and field mapping scripts
+│   ├── cfd_mesh_graphs/
+│   └── custom_graphs_and_mapping/
+│       └── grid_study/
 ├── ml_tasks/              # Machine-learning benchmark workflows
 │   ├── mlp/               # MLP aerodynamic-coefficient surrogate
-│   └── mpnn/              # Message-passing neural network for surface fields
-├── graphs/                # Surface-mesh graph construction and mapped data
-├── airfoil_bgan/          # B-GAN checkpoint and reconstruction utilities
-├── fetch_fields_fluent/   # Extract surface/plane fields from Fluent files
+│   └── mpnn/              # MPNN surface-field surrogate and ablations
+├── scripts/               # Dataset sampling, selection, audit, and analysis
 ├── LICENSE                # MIT licence for source code
+├── README.md
 └── LICENSE-DATA.md        # CC BY 4.0 licence for released data
 ```
 
-For folder-level details, use the README file located inside each major repository directory.
+The tree shows directories and selected root files, not every file. Folder-level
+READMEs are available in [`airfoil_bgan/`](airfoil_bgan/README.md),
+[`data/`](data/README.md), [`fetch_fields_fluent/`](fetch_fields_fluent/README.md),
+[`ml_tasks/`](ml_tasks/README.md), and [`scripts/`](scripts/README.md).
 
 
 ## Dependencies

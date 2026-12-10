@@ -12,29 +12,48 @@ organized as follows:
 
 ```text
 ml_tasks/
+├── 00_uav_aid_gdl_feature_engineering.py
+├── 01_uav_aid_field_data_splits.py
+├── 11_uav_aid_nested_field_data_folds.py
+├── README.md
+├── common_plots.py
+├── common_utils.py
+├── loss_functions.py
 ├── mlp/                               # Global coefficient-regression MLP
-│   ├── model_files/                   # Frozen splits, checkpoint, scalers, results
-│   ├── mlp_model.py
-│   ├── train_mlp.py
 │   ├── infer_mlp.py
-│   └── optimize_mlp_k-fold.py         # K-fold optimization
+│   ├── mlp_dataset.py
+│   ├── mlp_losses.py
+│   ├── mlp_model.py
+│   ├── mlp_plots.py
+│   ├── mlp_training_function.py
+│   ├── mlp_utils.py
+│   ├── model_files/                   # Frozen splits, checkpoint, scalers, results
+│   ├── optimize_mlp_k-fold.py
+│   ├── train_mlp.py
+│   └── train_mlp_kfolds.py
 ├── mpnn/                              # Surface-field message-passing network
-│   ├── model_files/                   # Feature definitions and model artifacts
-│   │   ├── model_500_patch/           # Trained checkpoint, scalers, and evaluation
-│   │   └── ablations/                 # Dataset-size and loss-weight results
 │   ├── 02_define_features_targets.py
 │   ├── 03_save_pytorch_mpnn_datasets.py
 │   ├── 04_train_mpnn.py
 │   ├── 05_evaluate_mpnn.py
-│   └── ablations/
-├── 00_uav_aid_gdl_feature_engineering.py
-├── 01_uav_aid_field_data_splits.py
-├── 11_uav_aid_nested_field_data_folds.py
-├── uav_aid_1000_data_splits.py
-├── common_utils.py
-├── common_plots.py
-└── loss_functions.py
+│   ├── 13_save_pytorch_mpnn_fold_datasets.py
+│   ├── ablations/                     # Training and results-compilation scripts
+│   ├── model_files/                   # Feature definitions and model artifacts
+│   │   ├── ablations/                 # Saved ablation results
+│   │   ├── model_500_patch/           # Checkpoint, scalers, and evaluation
+│   │   └── optimization/
+│   ├── mpnn_dataset.py
+│   ├── mpnn_model.py
+│   ├── mpnn_plots.py
+│   ├── mpnn_test_diagnostics.py
+│   ├── mpnn_training_function.py
+│   ├── mpnn_utils.py
+│   ├── optimize_mpnn.py
+│   └── wings_per_aoa.png
+└── uav_aid_1000_data_splits.py
 ```
+
+The tree omits individual files within model-artifact and ablation directories.
 
 Run commands from the **repository root**. The MLP workflow uses files in the
 repository. The MPNN preprocessing and dataset-building scripts currently
