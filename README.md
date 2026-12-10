@@ -12,7 +12,7 @@
 | CFD production population & CFD records | 5,572 wings · 64,422 wing–AoA cases|
 | Curated aerodynamic population | 5,352 wings · 52,471 retained wing–AoA records |
 | **Public aerodynamic-coefficients dataset** | 1,000 filtered wings · 10,438 filtered wing–AoA records |
-| **Nested full-CFD release** | 100 wings · subset of the 1,000-wing release |
+| **Public full-CFD release** | 500 wings · subset of the 1,000-wing release |
 | Nominal AoA schedule | −4° to 21° · up to 14 scheduled angles |
 | CFD method | 3D steady RANS · k-ω SST |
 | Wing planform parametrization | 11 geometric parameters 
@@ -46,14 +46,14 @@ The coefficient-level release is included directly in this repository:
 * `data/uav_aid_1000_wing_polars.csv`
 * `data/uav_aid_1000_wing_airfoils.csv`
 
-### Nested 100-wing full-CFD dataset
+### Public 500-wing full-CFD dataset
 
-A second deterministic space-filling selection is performed from the frozen 1,000-wing public release to define the **100-wing full-CFD subset**. This nested release provides the corresponding high-fidelity CFD assets, including geometry files, computational meshes, solver files, force and moment histories, case metadata, and distributed surface-field data.
+A deterministic space-filling selection from the frozen 1,000-wing public release defines the **500-wing full-CFD subset**. This release provides the corresponding high-fidelity CFD assets, including geometry files, computational meshes, solver files, force and moment histories, case metadata, and distributed surface-field data. The nested 100-, 200-, and 400-wing subsets are used to optimize geometric-model hyperparameters and perform the ablations in `ml_tasks/mpnn/`; they are not the size of the publicly distributed full-CFD release.
 
 The full-CFD release is hosted on Hugging Face because of its substantially larger storage requirements:
-[UAV-AID-100 on Hugging Face](https://huggingface.co/datasets/george-erfem/UAV-AID-100)
+[UAV-AID-500 on Hugging Face](https://huggingface.co/datasets/george-erfem/UAV-AID-500)
 
-The two public datasets should therefore be interpreted as **nested subsets of the final curated aerodynamic population**.
+The coefficient-level release and the full-CFD release are nested subsets of the final curated aerodynamic population; the full-CFD release is itself a 500-wing subset of the 1,000-wing coefficient-level release.
 
 
 ## UAV design-space overview
@@ -196,7 +196,7 @@ SST model.
 
 - **Airfoil representation** — generated sections are constrained to the geometric manifold learned by the B-GAN trained on the UIUC airfoil database. The sampled population should therefore not be interpreted as exhaustive coverage of all physically admissible or UAV-specific airfoils.
 
-- **Public release size** — the coefficient-level public release contains 1,000 wings, while full CFD solution data are provided for a nested 100-wing subset. The complete production database is not publicly distributed.
+- **Public release size** — the coefficient-level public release contains 1,000 wings, while full CFD solution data are provided for a nested 500-wing subset. The complete production database is not publicly distributed.
 
 
 ## Paper access and citation
