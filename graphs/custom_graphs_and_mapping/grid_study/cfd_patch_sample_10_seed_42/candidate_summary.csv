@@ -1,0 +1,2 @@
+patch_count,leading_edge_fraction,max_seed_angle_deg,max_edge_angle_deg,CL_coarse_minus_xml,CD_coarse_minus_xml,CMy_coarse_minus_xml,Cp_area_rmse,Cf_x_area_rmse,Cf_y_area_rmse,CL_coarse_minus_xml_n_wings,CD_coarse_minus_xml_n_wings,CMy_coarse_minus_xml_n_wings,Cp_area_rmse_n_wings,Cf_x_area_rmse_n_wings,Cf_y_area_rmse_n_wings
+8000,0.16,5.0,4.0,0.0007111442648317156,0.0003130640122185035,0.0009282405907027733,0.033104060899634566,0.00015335653776100386,0.00014048043291368898,10,10,10,10,10,10
