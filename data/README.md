@@ -12,17 +12,17 @@ The public polar release is a deterministic, space-filling subset selected from 
 
 ## Nested public wing subsets
 
-The frozen wing-ID lists define cumulative, nested subsets of the 1,000-wing polar population. The 200-, 400-, and 500-wing lists each include the preceding smaller subset. The 100-wing subset corresponds to the separately distributed full-CFD release; the larger ID lists and their audits are provided here, but their full-CFD assets are not included in this repository.
+The frozen wing-ID lists define cumulative, nested subsets of the 1,000-wing polar population. The 200-, 400-, and 500-wing lists each include the preceding smaller subset. The 500-wing subset corresponds to the separately distributed full-CFD release. The nested 100-, 200-, and 400-wing subsets are used to optimize geometric-model hyperparameters and perform the ablations in `ml_tasks/mpnn/`; they are included in the 500-wing release, not distributed as separate full-CFD releases.
 
 | File | Description |
 |---|---|
-| [`data/public_100_ids.csv`](data/public_100_ids.csv) | Frozen `Wing_ID` list defining the 100-wing full-CFD release. |
+| [`data/public_100_ids.csv`](data/public_100_ids.csv) | Frozen `Wing_ID` list defining the nested 100-wing model-development subset. |
 | [`data/public_100_wing_coverage_audit.csv`](data/public_100_wing_coverage_audit.csv) | Design-space coverage audit for the 100-wing subset. |
-| [`data/public_200_ids.csv`](data/public_200_ids.csv) | Frozen `Wing_ID` list defining the cumulative 200-wing subset. |
+| [`data/public_200_ids.csv`](data/public_200_ids.csv) | Frozen `Wing_ID` list defining the cumulative 200-wing model-development subset. |
 | [`data/public_200_wing_coverage_audit.csv`](data/public_200_wing_coverage_audit.csv) | Design-space coverage audit for the 200-wing subset. |
-| [`data/public_400_ids.csv`](data/public_400_ids.csv) | Frozen `Wing_ID` list defining the cumulative 400-wing subset. |
+| [`data/public_400_ids.csv`](data/public_400_ids.csv) | Frozen `Wing_ID` list defining the cumulative 400-wing model-development subset. |
 | [`data/public_400_wing_coverage_audit.csv`](data/public_400_wing_coverage_audit.csv) | Design-space coverage audit for the 400-wing subset. |
-| [`data/public_500_ids.csv`](data/public_500_ids.csv) | Frozen `Wing_ID` list defining the cumulative 500-wing subset. |
+| [`data/public_500_ids.csv`](data/public_500_ids.csv) | Frozen `Wing_ID` list defining the 500-wing full-CFD public release. |
 | [`data/public_500_wing_coverage_audit.csv`](data/public_500_wing_coverage_audit.csv) | Design-space coverage audit for the 500-wing subset. |
 
 The separately distributed full-CFD data include, where available:
@@ -35,7 +35,7 @@ The separately distributed full-CFD data include, where available:
 - case-level numerical metadata;
 - surface pressure and wall-shear field data.
 
-For access to the separately distributed 100-wing full-CFD data, see the [repository README](../README.md#nested-100-wing-full-cfd-dataset).
+For access to the separately distributed 500-wing full-CFD data, see the [repository README](../README.md#public-500-wing-full-cfd-dataset).
 
 ## Additional registry files
 
