@@ -32,7 +32,7 @@ from custom_patch_graphs import (
 
 if __name__ == "__main__":
 
-    DATASET_DIRECTORY = Path("Z:/public_100_wings")
+    DATASET_DIRECTORY = Path("INSERT PATH TO public_500_wings")
     name = "wing"
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
     

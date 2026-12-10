@@ -42,9 +42,10 @@ if __name__ == "__main__":
     SEED = args.seed
     set_seed(SEED)
     
-    
+    # Insert the path to the directory containing the compiled Parquet files for the specified number of samples.
     COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
-    AERO_DATASET_PATH = Path("/home/e/egiorgosm/uav-aid/data/")
+    
+    AERO_DATASET_PATH = Path("data/")
     
     
     #### Load wing geometry database with high level aero characteristics ####

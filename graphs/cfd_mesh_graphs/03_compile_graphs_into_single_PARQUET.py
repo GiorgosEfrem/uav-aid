@@ -17,8 +17,8 @@ def sql_path(path):
 
 
 if __name__ == "__main__":
-    DATASET_DIR = Path("path to public_100_wings")
-    OUTPUT_PARQUET = DATASET_DIR / "compiled_100_graphs.parquet"
+    DATASET_DIR = Path("INSERT PATH TO public_500_wings")
+    OUTPUT_PARQUET = DATASET_DIR / "compiled_500_graphs.parquet"
 
     id_path_pairs = get_id_path_pairs_from(DATASET_DIR)
     number_of_input_files = 0

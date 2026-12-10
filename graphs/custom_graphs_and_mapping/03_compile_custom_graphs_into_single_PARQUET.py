@@ -18,9 +18,9 @@ def sql_path(path):
 
 
 if __name__ == "__main__":
-    DATASET_DIR = Path("Z:/public_100_wings")
+    DATASET_DIR = Path("INSERT PATH TO public_500_wings")
     
-    NUM_OF_WINGS_TO_COMPILE = 100
+    NUM_OF_WINGS_TO_COMPILE = 500
     PUBLIC_IDs_FILE = f"data/public_{NUM_OF_WINGS_TO_COMPILE}_ids.csv"
     public_ids = pd.read_csv(PUBLIC_IDs_FILE)
     

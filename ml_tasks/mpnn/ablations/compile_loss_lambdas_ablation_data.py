@@ -16,7 +16,7 @@ GRAPH_TYPE = "patch"
 SEED = 42
 N_SAMPLES = 100
 
-MODEL_FILES_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files/")
+MODEL_FILES_PATH = Path("ml_tasks/mpnn/model_files/")
 
 
 mean_results = []

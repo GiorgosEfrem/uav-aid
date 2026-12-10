@@ -1,7 +1,7 @@
 import pickle as  pkl
 from pathlib import Path
 
-MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
+MODEL_FOLDER_PATH = Path("ml_tasks/mpnn/model_files")
 
 
 node_features = [

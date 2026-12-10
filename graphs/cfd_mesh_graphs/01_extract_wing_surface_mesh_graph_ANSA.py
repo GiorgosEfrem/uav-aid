@@ -258,7 +258,7 @@ if __name__ == "__main__":
     from scripts.utils import get_id_path_pairs_from
     
     
-    DATASET_DIRECTORY = Path("path to public_100_wings")
+    DATASET_DIRECTORY = Path("INSERT PATH TO public_500_wings")
     id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
     
     PIDs = {

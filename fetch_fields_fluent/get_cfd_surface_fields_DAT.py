@@ -13,7 +13,7 @@ from scripts.xml_summary import read_xml_file
 from scripts.utils import sweep_zombies, get_id_path_pairs_from
 
 
-DATASET_DIRECTORY = Path("INSERT PATH TO public_100_wings")
+DATASET_DIRECTORY = Path("INSERT PATH TO public_500_wings")
 
 id_path_pairs = get_id_path_pairs_from(DATASET_DIRECTORY)
 

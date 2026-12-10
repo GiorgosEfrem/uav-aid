@@ -164,7 +164,7 @@ if __name__ == "__main__":
     from scripts.utils import get_id_path_pairs_from
     
     
-    DATASET_DIRECTORY = Path("path to public_100_wings")
+    DATASET_DIRECTORY = Path("INSERT PATH TO public_500_wings")
     name = "wing"
     AOA = 4
     COORDINATE_TOLERANCE = 1.0e-6

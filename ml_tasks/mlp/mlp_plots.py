@@ -5,19 +5,17 @@ from pathlib import Path
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
 
 import numpy as np
 import pandas as pd
-import seaborn as sns
 import torch
 
+from ml_tasks.mlp.mlp_utils import infer_model, encode_aoa_features
 
 # Add repository root to Python path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from mlp_utils import infer_model, encode_aoa_features
 from scripts.plot_config import configure_matplotlib
 
 configure_matplotlib()
@@ -102,132 +100,9 @@ def plot_pred_vs_truth_mlp(
         
     fig.tight_layout()
     fig.savefig(save_path, dpi=300, bbox_inches="tight")
-    plt.close(fig)
+    plt.close(fig)    
 
 
-
-
-
-def plot_clmax_density_heatmap(
-    aoa_true: np.ndarray,
-    cl_true:  np.ndarray,
-    aoa_pred: np.ndarray,
-    cl_pred:  np.ndarray,
-    save_path: str,
-    xlim=(10, 32),                # AoA axis to match your sample
-    levels=15,
-    dpi=300
-):
-    
-    """
-    One axes, two KDEs: (AoA_CLmax, CLmax) for TRUE (blue) and PRED (red).
-    Saves both .png and .svg. Mirrors the 'philosophy' of your provided figure.
-    """
-    
-
-    fig, ax = plt.subplots(figsize=(8, 6))
-
-    # True density
-    sns.kdeplot(x=aoa_true, y=cl_true,
-                cmap="Blues", 
-                fill=True, 
-                alpha=0.6, 
-                levels=levels, 
-                ax=ax,
-                warn_singular=False)
-    # Pred density
-    sns.kdeplot(x=aoa_pred, y=cl_pred,
-                cmap="Reds", 
-                fill=True, 
-                alpha=0.5, 
-                levels=levels, 
-                ax=ax,
-                warn_singular=False)
-
-    # Labels/limits/grid/legend (same vibe as example)
-    ax.set_xlim(*xlim)
-    ax.set_xlabel(r"Angle of Attack at $C_L^{\max}$, $\alpha$ [deg]")
-    ax.set_ylabel(r"Maximum Lift Coefficient, $C_L^{\max}$ [-]")
-    ax.tick_params(axis='both')
-    ax.grid(True, alpha=0.4)
-
-    legend_handles = [
-        Patch(facecolor='navy', alpha=0.4, label=r"True $C_L^{\max}$ Density"),
-        Patch(facecolor='darkred', alpha=0.4, label=r"Predicted $C_L^{\max}$ Density"),
-    ]
-    ax.legend(handles=legend_handles, 
-              frameon=True,
-              loc='upper left', 
-              facecolor='white', 
-              edgecolor='black')
-
-    plt.tight_layout()
-    fig.savefig(save_path, dpi=dpi)
-    plt.close(fig)
-    
-
-
-
-def plot_cdmin_density_heatmap(
-    aoa_true: np.ndarray,
-    cd_true:  np.ndarray,
-    aoa_pred: np.ndarray,
-    cd_pred:  np.ndarray,
-    save_path: str,
-    xlim=(-4, 6),                # AoA axis to match your sample
-    levels=15,
-    dpi=300
-):
-    
-    """
-    One axes, two KDEs: (AoA_CDmin, CDmin) for TRUE (blue) and PRED (red).
-    Saves both .png and .svg. Mirrors the 'philosophy' of your provided figure.
-    """
-    
-
-    fig, ax = plt.subplots(figsize=(8, 6))
-
-    # True density
-    sns.kdeplot(x=aoa_true, y=cd_true,
-                cmap="Blues", 
-                fill=True, 
-                alpha=0.6, 
-                levels=levels, 
-                ax=ax,
-                warn_singular=False)
-    # Pred density
-    sns.kdeplot(x=aoa_pred, y=cd_pred,
-                cmap="Reds", 
-                fill=True, 
-                alpha=0.5, 
-                levels=levels, 
-                ax=ax,
-                warn_singular=False)
-
-    # Labels/limits/grid/legend (same vibe as example)
-    ax.set_xlim(*xlim)
-    ax.set_xlabel(r"Angle of Attack at $C_D^{\min}$, $\alpha$ [deg]")
-    ax.set_ylabel(r"Minimum Drag Coefficient, $C_D^{\min}$ [-]")
-    ax.tick_params(axis='both')
-    ax.grid(True, alpha=0.4)
-
-    legend_handles = [
-        Patch(facecolor='navy', alpha=0.4, label=r"True $C_D^{\min}$ Density"),
-        Patch(facecolor='darkred', alpha=0.4, label=r"Predicted $C_D^{\min}$ Density"),
-    ]
-    ax.legend(handles=legend_handles, 
-              frameon=True,
-              loc='upper left', 
-              facecolor='white', 
-              edgecolor='black')
-
-    plt.tight_layout()
-    fig.savefig(save_path, dpi=dpi)
-    plt.close(fig)
-    
-    
-    
-    
 
 
 def plot_mlp_polars(

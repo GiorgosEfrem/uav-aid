@@ -36,7 +36,7 @@ if __name__ == "__main__":
     if N_SAMPLES not in dataset_sizes:
         raise ValueError(f"Invalid number of samples: {N_SAMPLES}. Must be one of {dataset_sizes}.")
     
-    
+    # Insert the path to the directory containing the compiled Parquet files for the specified number of samples.
     COMPILED_DATA_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/")
     
     SPLITS_PATH = Path(f"/mnt/uavirc_a/groups/uavirc/Efrem/uav_aid_{N_SAMPLES}/data_splits")

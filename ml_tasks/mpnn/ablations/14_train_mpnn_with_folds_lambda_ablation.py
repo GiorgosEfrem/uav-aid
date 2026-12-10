@@ -74,7 +74,7 @@ print(f"\nUsing device: {DEVICE}", flush=True)
 
 EPOCHS = 90
 
-MODEL_FOLDER_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files")
+MODEL_FOLDER_PATH = Path("ml_tasks/mpnn/model_files")
 MODEL_FOLDER_PATH.mkdir(parents=True, exist_ok=True)
 
 for num_samples in NUM_SAMPLES:

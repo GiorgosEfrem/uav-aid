@@ -10,7 +10,7 @@ SEEDS = [42, 37, 11]
 
 GRAPH_TYPE = "patch"
 
-MODEL_FILES_PATH = Path("/home/e/egiorgosm/uav-aid/ml_tasks/mpnn/model_files/")
+MODEL_FILES_PATH = Path("ml_tasks/mpnn/model_files/")
 
 
 mean_results = []

@@ -19,8 +19,8 @@ def sql_string(value):
 
 
 if __name__ == "__main__":
-    DATASET_DIR = Path("path to public_100_wings")
-    OUTPUT_PARQUET = DATASET_DIR / "compiled_100_field_data.parquet"
+    DATASET_DIR = Path("INSERT PATH TO public_500_wings")
+    OUTPUT_PARQUET = DATASET_DIR / "compiled_500_field_data.parquet"
 
     id_path_pairs = get_id_path_pairs_from(DATASET_DIR)
     field_data_files = []
