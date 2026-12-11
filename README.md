@@ -216,6 +216,29 @@ SST model.
 - **Public release size** — the coefficient-level public release contains 1,000 wings, while full CFD solution data are provided for a nested 500-wing subset. The complete production database is not publicly distributed.
 
 
+## Disclaimer and safety notice
+
+The datasets, source code, pretrained models, and computational
+tools provided within UAV-AID are intended for research,
+educational, and preliminary aerodynamic design purposes.
+
+The accuracy, reliability, and robustness of the provided
+data and models cannot be guaranteed. Neither the CFD results
+nor the machine-learning predictions should be considered
+a substitute for independent engineering analysis,
+experimental validation, or airworthiness assessment.
+
+**The provided data, software, and models must not be relied
+upon to fly any aircraft, manned or unmanned, or to make
+safety-critical engineering or operational decisions.**
+
+All materials are provided "as is", without warranty of any
+kind, express or implied. Any use of the provided resources
+is entirely at the user's own risk. The authors and contributing
+institutions accept no responsibility for any damage, injury,
+loss, or consequences arising from their use.
+
+
 ## Paper access and citation
 
 ### UAV-AID dataset
