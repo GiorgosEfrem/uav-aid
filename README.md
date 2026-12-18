@@ -226,7 +226,7 @@ The accuracy, reliability, and robustness of the provided
 data and models cannot be guaranteed. Neither the CFD results
 nor the machine-learning predictions should be considered
 a substitute for independent engineering analysis,
-experimental validation, or airworthiness assessment.
+or experimental validation.
 
 **The provided data, software, and models must not be relied
 upon to fly any aircraft, manned or unmanned, or to make
